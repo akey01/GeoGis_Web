@@ -30,7 +30,7 @@ const FAQS = [
   },
   {
     q: '¿Puedo probar el software antes de contratar un plan?',
-    a: 'Sí. Puedes usar el simulador geodésico en vivo arriba para descargar muestras CivilCAD, GeoJSON, GML y DXF, o activar una cuenta Demo web (hasta 20 vértices por cálculo con visor OpenLayers).',
+    a: 'Sí. Puedes explorar el motor geodésico OpenLayers arriba con cartografía satelital real, vector de desplazamiento ΔD y generación de vista previa gráfica vectorial en PDF, o solicitar una cuenta Demo supervisada.',
   },
   {
     q: '¿Pueden adaptar GeoGIS6 con el logotipo y plantillas DXF de mi empresa o alcaldía?',

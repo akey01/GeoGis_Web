@@ -15,6 +15,9 @@ if (fs.existsSync(nextDir)) {
 const requiredModules = [
   path.join(rootDir, 'node_modules', '@tailwindcss', 'postcss', 'package.json'),
   path.join(rootDir, 'node_modules', 'tailwindcss', 'package.json'),
+  path.join(rootDir, 'node_modules', 'ol', 'package.json'),
+  path.join(rootDir, 'node_modules', 'proj4', 'package.json'),
+  path.join(rootDir, 'node_modules', 'pdf-lib', 'package.json'),
 ];
 
 for (const modPath of requiredModules) {
@@ -24,4 +27,4 @@ for (const modPath of requiredModules) {
   }
 }
 
-console.log('[prebuild] Verified @tailwindcss/postcss and tailwindcss in node_modules.');
+console.log('[prebuild] Verified build and geodesic modules in node_modules.');

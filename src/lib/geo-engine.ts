@@ -98,7 +98,7 @@ export const GEODETIC_PRESETS: Record<string, PresetConfig> = {
   al318: {
     id: 'al318',
     nombre: 'Adícora AL-318 (Hito Oficial IGVSB)',
-    sectorTag: 'Falcón · Huso 19N',
+    sectorTag: 'Adícora AL-318 (19N)',
     de: -204.33,
     dn: -311.54,
     cotaGeoidal: -22.45,
@@ -113,7 +113,7 @@ export const GEODETIC_PRESETS: Record<string, PresetConfig> = {
   buchuaco: {
     id: 'buchuaco',
     nombre: 'Sector Buchuaco (Paraguaná)',
-    sectorTag: 'Falcón · Huso 19N',
+    sectorTag: 'Buchuaco (19N)',
     de: -217.52,
     dn: -320.13,
     cotaGeoidal: -22.45,
@@ -128,7 +128,7 @@ export const GEODETIC_PRESETS: Record<string, PresetConfig> = {
   valencia: {
     id: 'valencia',
     nombre: 'Zona Industrial Carabobo (Lote 04)',
-    sectorTag: 'Centro · Huso 19N',
+    sectorTag: 'Carabobo (19N)',
     de: -204.33,
     dn: -311.54,
     cotaGeoidal: -21.8,
@@ -143,7 +143,7 @@ export const GEODETIC_PRESETS: Record<string, PresetConfig> = {
   caracas: {
     id: 'caracas',
     nombre: 'Miranda / Oriente (Huso 20N)',
-    sectorTag: 'Oriente · Huso 20N',
+    sectorTag: 'Miranda (20N)',
     de: -204.33,
     dn: -311.54,
     cotaGeoidal: -18.2,
@@ -158,7 +158,7 @@ export const GEODETIC_PRESETS: Record<string, PresetConfig> = {
   maracaibo: {
     id: 'maracaibo',
     nombre: 'Zulia / Occidente (Huso 18N)',
-    sectorTag: 'Occidente · Huso 18N',
+    sectorTag: 'Zulia (18N)',
     de: -204.33,
     dn: -311.54,
     cotaGeoidal: -15.6,
@@ -221,6 +221,8 @@ export interface TransformBatchResult {
   qaqcPasado: boolean;
   maxDistDiffMm: number;
   transpuestos: number;
+  deltaPromedioM: number;
+  azimutDesplazamientoDeg: number;
 }
 
 export class GeoEngine {
@@ -635,6 +637,12 @@ export class GeoEngine {
     const stats = this.calculatePolygonStats(resultados);
     const avgLat = resultados.reduce((acc, r) => acc + r.lat, 0) / Math.max(1, resultados.length);
     const avgLng = resultados.reduce((acc, r) => acc + r.lng, 0) / Math.max(1, resultados.length);
+    const avgDeltaE = resultados.reduce((acc, r) => acc + r.deltaE, 0) / Math.max(1, resultados.length);
+    const avgDeltaN = resultados.reduce((acc, r) => acc + r.deltaN, 0) / Math.max(1, resultados.length);
+    const deltaPromedioM = Math.round(Math.hypot(avgDeltaE, avgDeltaN) * 1000) / 1000;
+    const rawAzDeg = (Math.atan2(avgDeltaE, avgDeltaN) * 180) / Math.PI;
+    const azimutDesplazamientoDeg =
+      Math.round((((rawAzDeg % 360) + 360) % 360) * 100) / 100;
     const projection = this.computeProjectionMetrics(avgLat, avgLng, huso, elDest);
     const crs = CRS_BY_ZONE[huso];
 
@@ -650,6 +658,8 @@ export class GeoEngine {
       qaqcPasado: maxDistDiffMm <= 1.5,
       maxDistDiffMm: Math.round(maxDistDiffMm * 100) / 100,
       transpuestos,
+      deltaPromedioM,
+      azimutDesplazamientoDeg,
     };
   }
 
