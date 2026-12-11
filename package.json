@@ -4,6 +4,7 @@
   "description": "Sitio web oficial y consola geodésica interactiva de GeoGIS6 (GeoTransformer v6.0 Mobile)",
   "private": true,
   "scripts": {
+    "prebuild": "node scripts/prebuild-clean.mjs",
     "dev": "next dev -p 3006",
     "build": "next build",
     "start": "node scripts/start-next.mjs",
