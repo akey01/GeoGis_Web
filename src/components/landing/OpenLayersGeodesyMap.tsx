@@ -12,7 +12,7 @@ import Point from 'ol/geom/Point';
 import Polygon from 'ol/geom/Polygon';
 import TileLayer from 'ol/layer/Tile';
 import VectorLayer from 'ol/layer/Vector';
-import { get as getProjection } from 'ol/proj';
+import { get as getProjection, toLonLat } from 'ol/proj';
 import { register } from 'ol/proj/proj4';
 import VectorSource from 'ol/source/Vector';
 import XYZ from 'ol/source/XYZ';
@@ -22,13 +22,29 @@ import Stroke from 'ol/style/Stroke';
 import Style from 'ol/style/Style';
 import OlText from 'ol/style/Text';
 import proj4 from 'proj4';
-import { Compass, Layers, LocateFixed, Minus, Plus } from 'lucide-react';
 import {
-  computeNiceGridStep,
+  Crosshair,
+  Globe,
+  Grid3x3,
+  Layers,
+  Lock,
+  Map as MapIcon,
+  MapPin,
+  Maximize2,
+  Minus,
+  Navigation,
+  Plus,
+  Route,
+  Ruler,
+  Satellite,
+  X,
+} from 'lucide-react';
+import {
   computeOutwardEdgeNormal,
   computeOutwardVertexBisector,
   computeSegmentTicks45,
   findInteriorCentroid,
+  normalizeVertexId,
   type Point2D,
 } from '@/src/lib/cad-geometry';
 import type { TransformBatchResult } from '@/src/lib/geo-engine';
@@ -74,105 +90,141 @@ function ensureVenezuelaProj4() {
   projInitialized = true;
 }
 
-export type BaseMapId = 'google_hybrid' | 'google_sat' | 'esri_sat' | 'streets' | 'cad_dark';
+export type BaseLayerType = 'satellite' | 'hybrid' | 'esri' | 'streets' | 'cad_dark';
 
-interface BaseMapOption {
-  id: BaseMapId;
+const BASE_LAYER_SHORT: Record<BaseLayerType, string> = {
+  satellite: 'SAT',
+  hybrid: 'HÍB',
+  esri: 'ESRI',
+  streets: 'VIAL',
+  cad_dark: 'CAD',
+};
+
+const LAYER_OPTIONS: Array<{
+  id: BaseLayerType;
   label: string;
-}
-
-const BASE_MAPS: BaseMapOption[] = [
-  { id: 'google_hybrid', label: 'Google Híbrido' },
-  { id: 'google_sat', label: 'Google Satélite' },
-  { id: 'esri_sat', label: 'Esri Satélite' },
-  { id: 'streets', label: 'Calles' },
-  { id: 'cad_dark', label: 'Fondo CAD Oscuro' },
+  desc: string;
+  Icon: typeof Satellite;
+}> = [
+  { id: 'satellite', label: 'Google Satélite', desc: 'Ortofoto pura HD', Icon: Satellite },
+  { id: 'hybrid', label: 'Google Híbrido', desc: 'Satélite + vialidad', Icon: Layers },
+  { id: 'esri', label: 'Esri Satélite', desc: 'Alternativo sin nubes', Icon: Globe },
+  { id: 'streets', label: 'Calles', desc: 'Mapa vectorial vial', Icon: MapIcon },
+  { id: 'cad_dark', label: 'CAD Oscuro (Offline)', desc: 'Retícula técnica oscura', Icon: Grid3x3 },
 ];
 
-function createHatchFill(): CanvasPattern | string {
-  if (typeof document === 'undefined') return 'rgba(16, 185, 129, 0.14)';
-  const canvas = document.createElement('canvas');
-  canvas.width = 14;
-  canvas.height = 14;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return 'rgba(16, 185, 129, 0.14)';
-  ctx.fillStyle = 'rgba(16, 185, 129, 0.13)';
-  ctx.fillRect(0, 0, 14, 14);
-  ctx.strokeStyle = 'rgba(34, 211, 238, 0.30)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(-2, 14);
-  ctx.lineTo(14, -2);
-  ctx.moveTo(0, 16);
-  ctx.lineTo(16, 0);
-  ctx.stroke();
-  return ctx.createPattern(canvas, 'repeat') || 'rgba(16, 185, 129, 0.14)';
-}
-
-function formatAreaEs(areaM2: number): string {
-  return `${areaM2.toLocaleString('es-VE', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })} m²`;
-}
+// Estilo de vertices identico a GeoGis_Desktop VERTEX_STYLE_NORMAL (sin etiquetas inline)
+const VERTEX_POINT_STYLE = new Style({
+  image: new CircleStyle({
+    radius: 4.2,
+    fill: new Fill({ color: '#ffffff' }),
+    stroke: new Stroke({ color: '#0f172a', width: 1.8 }),
+  }),
+});
 
 interface OpenLayersGeodesyMapProps {
-  parcelName: string;
+  projectName: string;
+  parcelLabel: string;
   batch: TransformBatchResult;
   showComparison?: boolean;
   onToggleComparison?: (next: boolean) => void;
 }
 
 export default function OpenLayersGeodesyMap({
-  parcelName,
+  projectName,
+  parcelLabel,
   batch,
-  showComparison = true,
+  showComparison = false,
   onToggleComparison,
 }: OpenLayersGeodesyMapProps) {
   const mapHostRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<Map | null>(null);
   const vectorSourceRef = useRef<VectorSource | null>(null);
-  const gridSourceRef = useRef<VectorSource | null>(null);
-  const layersRef = useRef<Record<BaseMapId, TileLayer<XYZ> | null> | null>(null);
   const activeCrsRef = useRef<string>(batch.targetCrs);
   const parcelExtentRef = useRef<[number, number, number, number] | null>(null);
 
-  const [baseMap, setBaseMap] = useState<BaseMapId>('google_hybrid');
+  const [baseLayer, setBaseLayer] = useState<BaseLayerType>('hybrid');
+  const [showRoads, setShowRoads] = useState<boolean>(true);
+  const [showPlaces, setShowPlaces] = useState<boolean>(false);
+  const [layersPopoverOpen, setLayersPopoverOpen] = useState<boolean>(false);
+  const [showCadCotas, setShowCadCotas] = useState<boolean>(true);
+  const [labelSizeOffset, setLabelSizeOffset] = useState<number>(0);
+  const [mapZoom, setMapZoom] = useState<number>(17.6);
+  const [scaleInfo, setScaleInfo] = useState<{ denom: number; meters: number }>({
+    denom: 1200,
+    meters: 25,
+  });
   const [cursorCoords, setCursorCoords] = useState<{ e: number; n: number } | null>(null);
 
-  const datumBadge = useMemo(() => {
-    const label = batch.direction === 'canoa_regven' ? 'Regven' : 'PSAD56';
-    return `${label} ${batch.huso}N · ${batch.targetCrs}`;
-  }, [batch.direction, batch.huso, batch.targetCrs]);
+  const showCadCotasRef = useRef(showCadCotas);
+  const labelSizeOffsetRef = useRef(labelSizeOffset);
+
+  useEffect(() => {
+    showCadCotasRef.current = showCadCotas;
+    vectorSourceRef.current?.changed();
+  }, [showCadCotas]);
+
+  useEffect(() => {
+    labelSizeOffsetRef.current = labelSizeOffset;
+    vectorSourceRef.current?.changed();
+  }, [labelSizeOffset]);
 
   useEffect(() => {
     activeCrsRef.current = batch.targetCrs;
   }, [batch.targetCrs]);
 
-  // Inicializa OpenLayers una sola vez
+  const datumShort = useMemo(() => {
+    const label = batch.direction === 'canoa_regven' ? 'REGVEN' : 'PSAD56';
+    return `${label} ${batch.huso}N`;
+  }, [batch.direction, batch.huso]);
+
+  // Inicializacion unica de OpenLayers siguiendo MapViewer.tsx
   useEffect(() => {
     if (!mapHostRef.current || mapRef.current) return;
     ensureVenezuelaProj4();
 
-    const googleSatLayer = new TileLayer({
+    const satelliteLayer = new TileLayer({
       visible: true,
+      preload: 1,
       source: new XYZ({
-        url: 'https://mt{0-3}.google.com/vt/lyrs=s&hl=es&x={x}&y={y}&z={z}',
+        urls: [
+          'https://mt0.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+          'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+          'https://mt2.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+          'https://mt3.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+        ],
         crossOrigin: 'anonymous',
         maxZoom: 20,
       }),
     });
 
-    const googleLabelsLayer = new TileLayer({
+    const roadsLayer = new TileLayer({
       visible: true,
+      zIndex: 2,
       source: new XYZ({
-        url: 'https://mt{0-3}.google.com/vt/lyrs=h&hl=es&x={x}&y={y}&z={z}',
+        urls: [
+          'https://mt0.google.com/vt/lyrs=h&hl=es&apistyle=s.t:2%7Cp.v:off&x={x}&y={y}&z={z}',
+          'https://mt1.google.com/vt/lyrs=h&hl=es&apistyle=s.t:2%7Cp.v:off&x={x}&y={y}&z={z}',
+        ],
         crossOrigin: 'anonymous',
         maxZoom: 20,
       }),
     });
 
-    const esriSatLayer = new TileLayer({
+    const placesLayer = new TileLayer({
+      visible: false,
+      zIndex: 3,
+      source: new XYZ({
+        urls: [
+          'https://mt0.google.com/vt/lyrs=h&hl=es&apistyle=s.t:3%7Cp.v:off&x={x}&y={y}&z={z}',
+          'https://mt1.google.com/vt/lyrs=h&hl=es&apistyle=s.t:3%7Cp.v:off&x={x}&y={y}&z={z}',
+        ],
+        crossOrigin: 'anonymous',
+        maxZoom: 20,
+      }),
+    });
+
+    const esriLayer = new TileLayer({
       visible: false,
       source: new XYZ({
         url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
@@ -184,44 +236,15 @@ export default function OpenLayersGeodesyMap({
     const streetsLayer = new TileLayer({
       visible: false,
       source: new XYZ({
-        url: 'https://mt{0-3}.google.com/vt/lyrs=m&hl=es&x={x}&y={y}&z={z}',
+        urls: [
+          'https://mt0.google.com/vt/lyrs=m&hl=es&x={x}&y={y}&z={z}',
+          'https://mt1.google.com/vt/lyrs=m&hl=es&x={x}&y={y}&z={z}',
+        ],
         crossOrigin: 'anonymous',
         maxZoom: 20,
       }),
     });
 
-    const gridSource = new VectorSource();
-    gridSourceRef.current = gridSource;
-    const gridLayer = new VectorLayer({
-      source: gridSource,
-      zIndex: 4,
-      style: (feature) => {
-        const kind = feature.get('kind');
-        const label = feature.get('label') as string | undefined;
-        if (kind === 'grid_line') {
-          return new Style({
-            stroke: new Stroke({
-              color: 'rgba(148, 163, 184, 0.16)',
-              width: 1,
-              lineDash: [4, 5],
-            }),
-          });
-        }
-        if (kind === 'grid_label' && label) {
-          return new Style({
-            text: new OlText({
-              text: label,
-              font: '600 10px ui-monospace, SFMono-Regular, monospace',
-              fill: new Fill({ color: 'rgba(148, 163, 184, 0.72)' }),
-              stroke: new Stroke({ color: 'rgba(5, 12, 18, 0.9)', width: 3 }),
-            }),
-          });
-        }
-        return undefined;
-      },
-    });
-
-    const hatchFill = createHatchFill();
     const vectorSource = new VectorSource();
     vectorSourceRef.current = vectorSource;
 
@@ -230,14 +253,16 @@ export default function OpenLayersGeodesyMap({
       zIndex: 10,
       style: (feature, resolution) => {
         const kind = feature.get('kind');
+        const fontOffset = labelSizeOffsetRef.current;
+        const showCotas = showCadCotasRef.current;
 
         if (kind === 'orig_poly') {
           return new Style({
-            fill: new Fill({ color: 'rgba(245, 158, 11, 0.08)' }),
+            fill: new Fill({ color: 'rgba(245, 158, 11, 0.10)' }),
             stroke: new Stroke({
-              color: '#F59E0B',
-              width: 1.8,
-              lineDash: [6, 5],
+              color: '#f59e0b',
+              width: 2.2,
+              lineDash: [6, 4],
             }),
           });
         }
@@ -247,8 +272,8 @@ export default function OpenLayersGeodesyMap({
             text: new OlText({
               text: feature.get('label'),
               font: '700 10px ui-monospace, SFMono-Regular, monospace',
-              fill: new Fill({ color: '#FBBF24' }),
-              stroke: new Stroke({ color: 'rgba(5, 12, 18, 0.92)', width: 3.5 }),
+              fill: new Fill({ color: '#ffb95f' }),
+              stroke: new Stroke({ color: 'rgba(8, 14, 29, 0.94)', width: 3.2 }),
             }),
           });
         }
@@ -256,38 +281,39 @@ export default function OpenLayersGeodesyMap({
         if (kind === 'shift_vector') {
           return new Style({
             stroke: new Stroke({
-              color: '#F59E0B',
-              width: 1.8,
-              lineDash: [3, 4],
+              color: '#ffb95f',
+              width: 2.0,
+              lineDash: [4, 4],
             }),
             text: new OlText({
               text: feature.get('label'),
               placement: 'point',
               font: '700 10px ui-monospace, SFMono-Regular, monospace',
-              offsetY: -10,
-              fill: new Fill({ color: '#FDE68A' }),
-              backgroundFill: new Fill({ color: 'rgba(11, 19, 30, 0.85)' }),
-              padding: [2, 5, 2, 5],
-              stroke: new Stroke({ color: '#0B131E', width: 2 }),
+              offsetY: -11,
+              fill: new Fill({ color: '#ffb95f' }),
+              backgroundFill: new Fill({ color: 'rgba(21, 27, 43, 0.92)' }),
+              padding: [2, 6, 2, 6],
+              stroke: new Stroke({ color: '#080e1d', width: 2 }),
             }),
           });
         }
 
         if (kind === 'target_poly') {
-          const polyPts = feature.get('polyPts') as Point2D[];
+          const polyPts = feature.get('polyPts') as Point2D[] | undefined;
           const styles: Style[] = [
             new Style({
-              fill: new Fill({ color: hatchFill }),
+              fill: new Fill({ color: 'rgba(56, 189, 248, 0.25)' }),
               stroke: new Stroke({
-                color: '#22D3EE',
-                width: 2.4,
+                color: '#38bdf8',
+                width: 3.2,
+                lineDash: [8, 4],
               }),
             }),
           ];
 
-          // Ticks de esquina rotados a 45 deg como cad_geometry.py
-          if (polyPts && polyPts.length >= 3) {
-            const tickHalfM = Math.max(1.2, resolution * 6.5);
+          // Ticks topograficos 45 deg de cad_geometry.py cuando Cotas DXF estan activas
+          if (showCotas && polyPts && polyPts.length >= 3) {
+            const tickHalfM = Math.max(0.9, resolution * 6.0);
             const tickSegments: Array<[number, number][]> = [];
             for (let i = 0; i < polyPts.length; i++) {
               const p1 = polyPts[i];
@@ -304,72 +330,75 @@ export default function OpenLayersGeodesyMap({
               new Style({
                 geometry: new MultiLineString(tickSegments),
                 stroke: new Stroke({
-                  color: '#34D399',
-                  width: 1.7,
+                  color: '#dde2f8',
+                  width: 1.5,
                 }),
               }),
             );
           }
+
           return styles;
         }
 
         if (kind === 'vertex_pt') {
+          if (!showCotas) return VERTEX_POINT_STYLE;
+
           const vId = feature.get('label') as string;
           const bx = Number(feature.get('bx') ?? 0);
           const by = Number(feature.get('by') ?? 1);
           const coord = (feature.getGeometry() as Point).getCoordinates();
-          const outDist = resolution * 18;
-          const labelGeom = new Point([coord[0] + bx * outDist, coord[1] + by * outDist]);
+          const outDist = resolution * 16.5;
+          const vSize = Math.max(8, Math.min(18, 10.5 + fontOffset));
 
           return [
+            VERTEX_POINT_STYLE,
             new Style({
-              image: new CircleStyle({
-                radius: 4.5,
-                fill: new Fill({ color: '#10B981' }),
-                stroke: new Stroke({ color: '#FFFFFF', width: 1.6 }),
-              }),
-            }),
-            new Style({
-              geometry: labelGeom,
+              geometry: new Point([coord[0] + bx * outDist, coord[1] + by * outDist]),
               text: new OlText({
                 text: vId,
-                font: '800 11px ui-monospace, SFMono-Regular, monospace',
-                fill: new Fill({ color: '#ECFEFF' }),
-                stroke: new Stroke({ color: 'rgba(5, 12, 18, 0.96)', width: 4 }),
+                font: `700 ${vSize}px system-ui, -apple-system, sans-serif`,
+                fill: new Fill({ color: '#ffffff' }),
+                stroke: new Stroke({ color: 'rgba(8, 14, 29, 0.94)', width: 3.2 }),
                 overflow: true,
               }),
             }),
           ];
         }
 
-        if (kind === 'edge_label') {
+        // SOLO distancia numerica (ej. 123.33), CERO etiquetas de rumbo sobre el poligono
+        if (kind === 'edge_distance') {
+          if (!showCotas) return undefined;
           const mx = Number(feature.get('mx'));
           const my = Number(feature.get('my'));
           const nx = Number(feature.get('nx'));
           const ny = Number(feature.get('ny'));
           const rotation = Number(feature.get('rotation') ?? 0);
-          const outDist = resolution * 16;
+          const outDist = resolution * 14.5;
+          const dSize = Math.max(8, Math.min(16, 10 + fontOffset));
+
           return new Style({
             geometry: new Point([mx + nx * outDist, my + ny * outDist]),
             text: new OlText({
               text: feature.get('label'),
               rotation,
-              font: '700 10px ui-monospace, SFMono-Regular, monospace',
-              fill: new Fill({ color: '#FFFFFF' }),
-              stroke: new Stroke({ color: 'rgba(5, 12, 18, 0.94)', width: 3.8 }),
+              font: `700 ${dSize}px ui-monospace, SFMono-Regular, monospace`,
+              fill: new Fill({ color: '#dde2f8' }),
+              stroke: new Stroke({ color: 'rgba(8, 14, 29, 0.94)', width: 3.2 }),
               overflow: true,
             }),
           });
         }
 
         if (kind === 'centroid_label') {
+          const computedSize = Math.max(8, Math.min(20, 11 + fontOffset));
           return new Style({
             text: new OlText({
               text: feature.get('label'),
-              font: '800 12px Inter, system-ui, sans-serif',
-              fill: new Fill({ color: '#FFFFFF' }),
-              stroke: new Stroke({ color: 'rgba(5, 12, 18, 0.96)', width: 4.2 }),
-              overflow: true,
+              font: `bold ${computedSize}px system-ui, -apple-system, sans-serif`,
+              fill: new Fill({ color: '#ffffff' }),
+              stroke: new Stroke({ color: '#000000', width: 3.0 }),
+              textAlign: 'center',
+              overflow: false,
             }),
           });
         }
@@ -378,32 +407,47 @@ export default function OpenLayersGeodesyMap({
       },
     });
 
-    layersRef.current = {
-      google_hybrid: googleSatLayer,
-      google_sat: googleSatLayer,
-      esri_sat: esriSatLayer,
-      streets: streetsLayer,
-      cad_dark: null,
-    };
-
     const map = new Map({
       target: mapHostRef.current,
-      controls: defaultControls({ zoom: false, rotate: false, attribution: true }),
-      layers: [googleSatLayer, googleLabelsLayer, esriSatLayer, streetsLayer, gridLayer, vectorLayer],
+      controls: defaultControls({ zoom: false, rotate: false, attribution: false }),
+      layers: [satelliteLayer, esriLayer, streetsLayer, roadsLayer, placesLayer, vectorLayer],
       view: new View({
         center: proj4('EPSG:4326', 'EPSG:3857', [-69.826, 12.008]),
-        zoom: 17,
+        zoom: 17.5,
         maxZoom: 20,
         minZoom: 4,
       }),
     });
 
-    // Guardamos referencia auxiliar para capas compuestas Google Hibrido
-    map.set('googleSatLayer', googleSatLayer);
-    map.set('googleLabelsLayer', googleLabelsLayer);
-    map.set('esriSatLayer', esriSatLayer);
+    map.set('satelliteLayer', satelliteLayer);
+    map.set('roadsLayer', roadsLayer);
+    map.set('placesLayer', placesLayer);
+    map.set('esriLayer', esriLayer);
     map.set('streetsLayer', streetsLayer);
-    map.set('gridLayer', gridLayer);
+
+    const updateTelemetry = () => {
+      const view = map.getView();
+      const z = view.getZoom() ?? 17;
+      const res = view.getResolution() ?? 1;
+      const center = view.getCenter();
+      let latRad = 0.17;
+      if (center) {
+        try {
+          const [, lat] = toLonLat(center);
+          latRad = (lat * Math.PI) / 180;
+        } catch {
+          // ignore
+        }
+      }
+      const groundMetersPerPx = res * Math.cos(latRad);
+      const rawDenom = groundMetersPerPx / 0.0002645833;
+      const denom = Math.max(50, Math.round(rawDenom / 50) * 50);
+      const barMeters = Math.max(5, Math.round((groundMetersPerPx * 40) / 5) * 5);
+      setMapZoom(z);
+      setScaleInfo({ denom, meters: barMeters });
+    };
+
+    map.on('moveend', updateTelemetry);
 
     map.on('pointermove', (evt) => {
       try {
@@ -412,7 +456,7 @@ export default function OpenLayersGeodesyMap({
           setCursorCoords({ e, n });
         }
       } catch {
-        // ignorar coordenadas fuera de banda
+        // ignore out-of-bounds
       }
     });
 
@@ -424,34 +468,33 @@ export default function OpenLayersGeodesyMap({
     };
   }, []);
 
-  // Alterna capa base al estilo GeoGis_Desktop
+  // Sincroniza capas base + Vialidad/Sitios exactamente como MapViewer.tsx
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    const googleSat = map.get('googleSatLayer') as TileLayer<XYZ>;
-    const googleLabels = map.get('googleLabelsLayer') as TileLayer<XYZ>;
-    const esriSat = map.get('esriSatLayer') as TileLayer<XYZ>;
+    const sat = map.get('satelliteLayer') as TileLayer<XYZ>;
+    const roads = map.get('roadsLayer') as TileLayer<XYZ>;
+    const places = map.get('placesLayer') as TileLayer<XYZ>;
+    const esri = map.get('esriLayer') as TileLayer<XYZ>;
     const streets = map.get('streetsLayer') as TileLayer<XYZ>;
-    const gridLayer = map.get('gridLayer') as VectorLayer<VectorSource>;
 
-    googleSat?.setVisible(baseMap === 'google_hybrid' || baseMap === 'google_sat');
-    googleLabels?.setVisible(baseMap === 'google_hybrid');
-    esriSat?.setVisible(baseMap === 'esri_sat');
-    streets?.setVisible(baseMap === 'streets');
-    gridLayer?.setVisible(true);
-  }, [baseMap]);
+    const isCad = baseLayer === 'cad_dark';
+    sat?.setVisible(baseLayer === 'satellite' || baseLayer === 'hybrid');
+    esri?.setVisible(baseLayer === 'esri');
+    streets?.setVisible(baseLayer === 'streets');
+    roads?.setVisible(!isCad && baseLayer !== 'streets' && (baseLayer === 'hybrid' || showRoads));
+    places?.setVisible(!isCad && baseLayer !== 'streets' && showPlaces);
+  }, [baseLayer, showRoads, showPlaces]);
 
-  // Proyecta poligonal, ticks CAD, etiquetas DXF y vector de desplazamiento real al actualizar batch
+  // Proyecta poligono transformado con vertices P1..Pn exteriores y SOLO distancias exteriores
   useEffect(() => {
     const map = mapRef.current;
     const vectorSource = vectorSourceRef.current;
-    const gridSource = gridSourceRef.current;
-    if (!map || !vectorSource || !gridSource) return;
+    if (!map || !vectorSource) return;
 
     ensureVenezuelaProj4();
     vectorSource.clear();
-    gridSource.clear();
 
     const results = batch.resultados;
     if (results.length < 3) return;
@@ -464,25 +507,26 @@ export default function OpenLayersGeodesyMap({
 
     const targetMercPts: Point2D[] = results.map((r) => toMerc(r.este, r.norte));
     const targetRing = [...targetMercPts.map((p) => [p.x, p.y]), [targetMercPts[0].x, targetMercPts[0].y]];
+    const targetCenter = findInteriorCentroid(targetMercPts);
 
-    // 1. Poligonal de origen sin transformar (en el CRS activo para mostrar desplazamiento real ΔD en terreno)
     const origMercPts: Point2D[] = results.map((r) => toMerc(r.esteOrig, r.norteOrig));
     const origRing = [...origMercPts.map((p) => [p.x, p.y]), [origMercPts[0].x, origMercPts[0].y]];
     const origCenter = findInteriorCentroid(origMercPts);
-    const targetCenter = findInteriorCentroid(targetMercPts);
 
+    // Mostrar origen PSAD56 solo si el usuario activa la comparativa ΔD en la paleta tactica
     if (showComparison) {
-      const origPolyFeat = new Feature({
-        geometry: new Polygon([origRing]),
-        kind: 'orig_poly',
-      });
-      vectorSource.addFeature(origPolyFeat);
+      vectorSource.addFeature(
+        new Feature({
+          geometry: new Polygon([origRing]),
+          kind: 'orig_poly',
+        }),
+      );
 
       vectorSource.addFeature(
         new Feature({
           geometry: new Point([origCenter.x, origCenter.y]),
           kind: 'orig_label',
-          label: batch.direction === 'canoa_regven' ? 'PSAD56 sin ajuste' : 'REGVEN origen',
+          label: batch.direction === 'canoa_regven' ? 'PSAD56 (Sin ajuste)' : 'REGVEN origen',
         }),
       );
 
@@ -500,15 +544,16 @@ export default function OpenLayersGeodesyMap({
       }
     }
 
-    // 2. Poligonal destino + ticks 45 deg
-    const targetPolyFeat = new Feature({
-      geometry: new Polygon([targetRing]),
-      kind: 'target_poly',
-      polyPts: targetMercPts,
-    });
-    vectorSource.addFeature(targetPolyFeat);
+    // 1. Poligonal activa (relleno #38bdf8 0.25 + trazo cian discontinuo [8,4] + ticks 45°)
+    vectorSource.addFeature(
+      new Feature({
+        geometry: new Polygon([targetRing]),
+        kind: 'target_poly',
+        polyPts: targetMercPts,
+      }),
+    );
 
-    // 3. Vertices con bisectriz saliente estricta al EXTERIOR
+    // 2. Vertices con circulo blanco/borde oscuro + IDs normalizados P1..Pn por bisectriz saliente
     for (let i = 0; i < targetMercPts.length; i++) {
       const prev = targetMercPts[(i - 1 + targetMercPts.length) % targetMercPts.length];
       const curr = targetMercPts[i];
@@ -519,14 +564,14 @@ export default function OpenLayersGeodesyMap({
         new Feature({
           geometry: new Point([curr.x, curr.y]),
           kind: 'vertex_pt',
-          label: results[i].id,
+          label: normalizeVertexId(results[i].id, i + 1),
           bx: bis.x,
           by: bis.y,
         }),
       );
     }
 
-    // 4. Linderos paralelos exteriores (Rumbo · Distancia)
+    // 3. Cotas de distancia SOLAS (ej. "123.33") paralelas por fuera de cada lado (CERO rumbos)
     for (let i = 0; i < targetMercPts.length; i++) {
       const p1 = targetMercPts[i];
       const p2 = targetMercPts[(i + 1) % targetMercPts.length];
@@ -543,8 +588,8 @@ export default function OpenLayersGeodesyMap({
       vectorSource.addFeature(
         new Feature({
           geometry: new Point([mx, my]),
-          kind: 'edge_label',
-          label: `${leg.rumbo} · ${leg.distancia.toFixed(2)} m`,
+          kind: 'edge_distance',
+          label: leg.distancia.toFixed(2),
           mx,
           my,
           nx: normalOut.x,
@@ -554,63 +599,16 @@ export default function OpenLayersGeodesyMap({
       );
     }
 
-    // 5. Unica etiqueta interior: Nombre + Area (m2)
+    // 4. Unica etiqueta interior: Nombre + Area m² (como MapViewer.tsx linea 537)
     vectorSource.addFeature(
       new Feature({
         geometry: new Point([targetCenter.x, targetCenter.y]),
         kind: 'centroid_label',
-        label: `${parcelName.split('(')[0].trim()}\n${formatAreaEs(batch.stats.areaM2)}`,
+        label: `${parcelLabel}\n${batch.stats.areaM2.toFixed(2)} m²`,
       }),
     );
 
-    // 6. Reticula UTM vectorial alrededor de la escena activa
-    const utmAllE = showComparison
-      ? results.flatMap((r) => [r.este, r.esteOrig])
-      : results.map((r) => r.este);
-    const utmAllN = showComparison
-      ? results.flatMap((r) => [r.norte, r.norteOrig])
-      : results.map((r) => r.norte);
-    const minE = Math.min(...utmAllE);
-    const maxE = Math.max(...utmAllE);
-    const minN = Math.min(...utmAllN);
-    const maxN = Math.max(...utmAllN);
-    const padE = Math.max(120, (maxE - minE) * 1.4);
-    const padN = Math.max(120, (maxN - minN) * 1.4);
-    const step = computeNiceGridStep(Math.max(maxE - minE + padE * 2, maxN - minN + padN * 2), 6);
-
-    const gMinE = Math.floor((minE - padE) / step) * step;
-    const gMaxE = Math.ceil((maxE + padE) / step) * step;
-    const gMinN = Math.floor((minN - padN) / step) * step;
-    const gMaxN = Math.ceil((maxN + padN) / step) * step;
-
-    for (let e = gMinE; e <= gMaxE; e += step) {
-      const a = toMerc(e, gMinN);
-      const b = toMerc(e, gMaxN);
-      gridSource.addFeature(
-        new Feature({
-          geometry: new LineString([
-            [a.x, a.y],
-            [b.x, b.y],
-          ]),
-          kind: 'grid_line',
-        }),
-      );
-    }
-    for (let n = gMinN; n <= gMaxN; n += step) {
-      const a = toMerc(gMinE, n);
-      const b = toMerc(gMaxE, n);
-      gridSource.addFeature(
-        new Feature({
-          geometry: new LineString([
-            [a.x, a.y],
-            [b.x, b.y],
-          ]),
-          kind: 'grid_line',
-        }),
-      );
-    }
-
-    // 7. Encuadra el View exactamente sobre la escena (o poligonal activa)
+    // 5. Encuadre cerrado sobre la parcela (o ambas si showComparison esta activo)
     const extentPts = showComparison ? [...targetMercPts, ...origMercPts] : targetMercPts;
     const extMinX = Math.min(...extentPts.map((p) => p.x));
     const extMaxX = Math.max(...extentPts.map((p) => p.x));
@@ -619,137 +617,331 @@ export default function OpenLayersGeodesyMap({
     const extent: [number, number, number, number] = [extMinX, extMinY, extMaxX, extMaxY];
     parcelExtentRef.current = extent;
 
-    map.getView().fit(extent, {
-      padding: [60, 60, 60, 60],
-      maxZoom: 18.5,
-      duration: 380,
-    });
-  }, [batch, parcelName, showComparison]);
+    setCursorCoords({ e: results[0].este, n: results[0].norte });
 
-  const handleZoom = (delta: number) => {
+    map.getView().fit(extent, {
+      padding: showComparison ? [65, 85, 65, 65] : [75, 95, 75, 75],
+      maxZoom: 18.8,
+      duration: 360,
+    });
+  }, [batch, parcelLabel, showComparison]);
+
+  const handleZoomBy = (delta: number) => {
     const view = mapRef.current?.getView();
     if (!view) return;
-    const z = view.getZoom() ?? 16;
-    view.animate({ zoom: z + delta, duration: 200 });
+    view.animate({ zoom: (view.getZoom() ?? 17) + delta, duration: 220 });
   };
 
-  const handleRecenter = () => {
+  const handleFitParcel = () => {
     const view = mapRef.current?.getView();
     if (!view || !parcelExtentRef.current) return;
     view.fit(parcelExtentRef.current, {
-      padding: [60, 60, 60, 60],
-      maxZoom: 18.5,
+      padding: showComparison ? [65, 85, 65, 65] : [75, 95, 75, 75],
+      maxZoom: 18.8,
       duration: 320,
     });
   };
 
-  return (
-    <div
-      className={`relative w-full h-[390px] sm:h-[430px] rounded-xl border border-slate-800 overflow-hidden select-none ${
-        baseMap === 'cad_dark' ? 'bg-[#050C12]' : 'bg-[#060D15]'
-      }`}
-    >
-      {/* Canvas OpenLayers Real */}
-      <div ref={mapHostRef} className="w-full h-full" />
+  const handleSelectLayer = (id: BaseLayerType) => {
+    setBaseLayer(id);
+    if (id === 'hybrid') setShowRoads(true);
+    setLayersPopoverOpen(false);
+  };
 
-      {/* HUD Superior Izquierdo: Badge Oficial EPSG / Datum + Selector de Capas Base */}
-      <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 z-10">
-        <div className="pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B131E]/90 border border-slate-700/80 backdrop-blur-md shadow-lg">
-          <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="font-mono-tabular text-[11px] font-bold text-emerald-300">
-            {datumBadge}
+  const roadsActive = baseLayer === 'hybrid' || (showRoads && baseLayer !== 'streets' && baseLayer !== 'cad_dark');
+
+  return (
+    <div className="relative w-full h-[405px] sm:h-[455px] rounded-xl border border-[#242a3a] overflow-hidden bg-[#080e1d] select-none">
+      {/* Canvas OpenLayers con patron exacto de MapViewer.tsx para CAD Oscuro */}
+      <div
+        ref={mapHostRef}
+        className="w-full h-full"
+        style={
+          baseLayer === 'cad_dark'
+            ? {
+                backgroundColor: '#080e1d',
+                backgroundImage:
+                  'radial-gradient(rgba(134, 147, 151, 0.25) 1px, transparent 1px), linear-gradient(to right, rgba(76, 215, 246, 0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(76, 215, 246, 0.05) 1px, transparent 1px)',
+                backgroundSize: '36px 36px, 72px 72px, 72px 72px',
+              }
+            : undefined
+        }
+      />
+
+      {/* 1. HUD Superior Izquierdo identico a MapViewer.tsx (linea 2186) */}
+      <div className="absolute top-3 left-3 z-10 max-w-[60%] pointer-events-none">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#151b2b]/92 border border-[#242a3a] backdrop-blur-md text-xs text-[#bcc9cd] shadow-xl">
+          <div className="w-2 h-2 rounded-full bg-[#4edea3] shrink-0 shadow-[0_0_8px_rgba(78,222,163,0.8)]" />
+          <span className="font-semibold text-[#dde2f8] truncate">{projectName}</span>
+          <span className="text-[#3d494c]">|</span>
+          <span className="font-mono text-[10px] bg-[#06b6d4]/20 text-[#4cd7f6] px-1.5 py-0.5 rounded font-bold shrink-0 tabular-nums">
+            1 parcela
           </span>
-          <span className="hidden sm:inline text-slate-500">·</span>
-          <span className="hidden sm:inline font-mono-tabular text-[10px] text-slate-300">
-            DXF Poligonal Activa
+          <span className="text-[#3d494c]">|</span>
+          <span className="text-[#4edea3] font-mono text-[10.5px] font-semibold shrink-0 tabular-nums">
+            {batch.resultados.length} pts
           </span>
         </div>
+      </div>
 
-        {/* Selector de Capas Base identico a GeoGis_Desktop */}
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#0B131E]/90 border border-slate-700/80 backdrop-blur-md shadow-lg">
-          <Layers className="w-3.5 h-3.5 text-slate-400 mx-1 hidden sm:block" />
-          {BASE_MAPS.map((item) => {
-            const active = baseMap === item.id;
-            return (
+      {/* 2. Micro-HUD Tactico Superior Derecho: Brujula Norte y Escala Dinamica (MapViewer.tsx linea 1990) */}
+      <div className="absolute top-3 right-3 flex flex-col items-end gap-1.5 z-20 pointer-events-auto">
+        <button
+          type="button"
+          onClick={() => mapRef.current?.getView().animate({ rotation: 0, duration: 240 })}
+          title="Restablecer Norte Geodésico (Az 0°)"
+          className="w-9 h-9 rounded-full bg-[#191f2f]/90 backdrop-blur-md flex flex-col items-center justify-center shadow-lg active:scale-95 transition-transform border border-[#2f3445] hover:border-[#4cd7f6]/60"
+        >
+          <span className="font-mono text-[8.5px] font-bold text-[#ffb4ab] leading-none">N</span>
+          <Navigation className="w-3.5 h-3.5 text-[#4cd7f6]" />
+        </button>
+
+        <div className="bg-[#191f2f]/90 backdrop-blur-md px-2 py-1 rounded-lg flex flex-col items-end shadow-md border border-[#242a3a]">
+          <span className="font-mono text-[9.5px] text-[#bcc9cd] tabular-nums">
+            1:{scaleInfo.denom.toLocaleString('en-US')} · {scaleInfo.meters}m
+          </span>
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <span className="font-mono text-[8.5px] text-[#4cd7f6] font-bold tabular-nums">
+              Z{mapZoom.toFixed(1)} · {BASE_LAYER_SHORT[baseLayer]}
+            </span>
+            <div className="w-10 h-1 bg-[#2f3445] flex">
+              <div className="w-1/2 h-full bg-[#dde2f8]" />
+              <div className="w-1/2 h-full bg-[#242a3a]" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Paleta Tactica Vertical Flotante Derecha (estilo TacticalMapRail.tsx) */}
+      <div className="absolute right-3 top-1/2 -translate-y-1/2 z-30 flex items-center">
+        {/* Popover de Capas Base */}
+        {layersPopoverOpen && (
+          <div className="mr-2.5 w-60 bg-[#151b2b]/95 backdrop-blur-xl border border-[#2f3445] rounded-xl shadow-2xl shadow-black/70 overflow-hidden">
+            <div className="flex items-center justify-between px-3 py-2 border-b border-[#242a3a] bg-[#191f2f]">
+              <div className="flex items-center gap-2">
+                <Satellite className="w-3.5 h-3.5 text-[#4cd7f6]" />
+                <span className="text-[11px] font-bold text-[#dde2f8] uppercase tracking-wide">
+                  Capas Base
+                </span>
+              </div>
               <button
-                key={item.id}
                 type="button"
-                onClick={() => setBaseMap(item.id)}
-                className={`px-2 py-1 rounded text-[10px] font-semibold transition-colors ${
-                  active
-                    ? 'bg-emerald-500 text-slate-950 font-bold'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
+                onClick={() => setLayersPopoverOpen(false)}
+                className="text-[#869397] hover:text-[#dde2f8] transition-colors"
+                title="Cerrar"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="p-2 space-y-1">
+              {LAYER_OPTIONS.map(({ id, label, desc, Icon }) => {
+                const active = baseLayer === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => handleSelectLayer(id)}
+                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-left transition-all ${
+                      active
+                        ? id === 'cad_dark'
+                          ? 'bg-[#ffb95f]/20 border-[#ffb95f] text-[#ffb95f]'
+                          : 'bg-[#06b6d4]/20 border-[#4cd7f6] text-[#dde2f8]'
+                        : 'bg-[#0d1322] border-[#242a3a] text-[#bcc9cd] hover:text-[#dde2f8] hover:border-[#4cd7f6]/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Icon
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          active
+                            ? id === 'cad_dark'
+                              ? 'text-[#ffb95f]'
+                              : 'text-[#4cd7f6]'
+                            : 'text-[#869397]'
+                        }`}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-semibold truncate">{label}</div>
+                        <div className="text-[9px] text-[#869397] truncate">{desc}</div>
+                      </div>
+                    </div>
+                    {active && (
+                      <span
+                        className={`text-[8.5px] font-mono font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                          id === 'cad_dark'
+                            ? 'bg-[#ffb95f] text-[#563400]'
+                            : 'bg-[#4cd7f6] text-[#003640]'
+                        }`}
+                      >
+                        ON
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="px-2 pb-2 pt-1.5 border-t border-[#242a3a] grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                disabled={baseLayer === 'streets' || baseLayer === 'cad_dark'}
+                onClick={() => setShowRoads((v) => !v)}
+                className={`flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border text-[10px] font-semibold transition-all disabled:opacity-40 ${
+                  roadsActive
+                    ? 'bg-[#06b6d4]/20 border-[#4cd7f6] text-[#4cd7f6]'
+                    : 'bg-[#0d1322] border-[#242a3a] text-[#bcc9cd]'
                 }`}
               >
-                {item.label}
+                <span className="flex items-center gap-1">
+                  <Route className="w-3 h-3" />
+                  Vialidad
+                </span>
+                <span className="font-mono text-[8.5px]">{roadsActive ? 'ON' : 'OFF'}</span>
               </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Controles Laterales Derecho: Comparativa ΔD + Encuadre + Zoom */}
-      <div className="absolute right-2.5 bottom-12 flex flex-col items-end gap-1.5 z-10">
-        {onToggleComparison && (
-          <button
-            type="button"
-            onClick={() => onToggleComparison(!showComparison)}
-            title="Mostrar u ocultar poligonal origen sin transformar y vector ΔD"
-            className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-mono-tabular font-bold backdrop-blur-md transition-all shadow-md ${
-              showComparison
-                ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
-                : 'bg-[#0B131E]/90 border-slate-700 text-slate-300 hover:border-slate-500'
-            }`}
-          >
-            {showComparison ? 'ΔD PSAD56 Visible' : 'Solo REGVEN'}
-          </button>
+              <button
+                type="button"
+                disabled={baseLayer === 'streets' || baseLayer === 'cad_dark'}
+                onClick={() => setShowPlaces((v) => !v)}
+                className={`flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border text-[10px] font-semibold transition-all disabled:opacity-40 ${
+                  showPlaces && baseLayer !== 'streets' && baseLayer !== 'cad_dark'
+                    ? 'bg-[#00a572]/25 border-[#4edea3] text-[#4edea3]'
+                    : 'bg-[#0d1322] border-[#242a3a] text-[#bcc9cd]'
+                }`}
+              >
+                <span className="flex items-center gap-1">
+                  <MapPin className="w-3 h-3" />
+                  Sitios
+                </span>
+                <span className="font-mono text-[8.5px]">
+                  {showPlaces && baseLayer !== 'streets' && baseLayer !== 'cad_dark' ? 'ON' : 'OFF'}
+                </span>
+              </button>
+            </div>
+          </div>
         )}
 
-        <div className="flex flex-col rounded-lg bg-[#0B131E]/90 border border-slate-700/80 backdrop-blur-md overflow-hidden shadow-lg">
+        {/* Riel vertical de botones tacticos */}
+        <div className="flex flex-col items-center gap-1 p-1.5 rounded-2xl bg-[#151b2b]/92 backdrop-blur-xl border border-[#2f3445] shadow-2xl shadow-black/70">
           <button
             type="button"
-            onClick={() => handleZoom(1)}
-            aria-label="Acercar mapa"
-            className="p-1.5 text-slate-200 hover:bg-slate-800 border-b border-slate-800 transition-colors"
+            onClick={() => setLayersPopoverOpen((o) => !o)}
+            title="Capas Base y Satélite"
+            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+              layersPopoverOpen
+                ? 'bg-[#06b6d4]/25 text-[#4cd7f6] border border-[#4cd7f6]/60'
+                : 'text-[#bcc9cd] hover:text-[#dde2f8] hover:bg-[#191f2f]'
+            }`}
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Layers className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleFitParcel}
+            title="Centrar y encuadrar parcela"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#bcc9cd] hover:text-[#4edea3] hover:bg-[#191f2f] transition-colors"
+          >
+            <Maximize2 className="w-4 h-4" />
+          </button>
+
+          <div className="w-5 h-px bg-[#242a3a] my-0.5" />
+
+          <button
+            type="button"
+            onClick={() => handleZoomBy(1)}
+            title="Acercar (+)"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#bcc9cd] hover:text-[#dde2f8] hover:bg-[#191f2f] transition-colors"
+          >
+            <Plus className="w-4 h-4" />
           </button>
           <button
             type="button"
-            onClick={() => handleZoom(-1)}
-            aria-label="Alejar mapa"
-            className="p-1.5 text-slate-200 hover:bg-slate-800 border-b border-slate-800 transition-colors"
+            onClick={() => handleZoomBy(-1)}
+            title="Alejar (-)"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#bcc9cd] hover:text-[#dde2f8] hover:bg-[#191f2f] transition-colors"
           >
-            <Minus className="w-3.5 h-3.5" />
+            <Minus className="w-4 h-4" />
+          </button>
+
+          <div className="w-5 h-px bg-[#242a3a] my-0.5" />
+
+          <button
+            type="button"
+            onClick={() => setShowCadCotas((v) => !v)}
+            title="Mostrar/ocultar cotas de distancia, ticks 45° y P1..Pn"
+            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+              showCadCotas
+                ? 'bg-[#06b6d4]/20 text-[#4cd7f6] border border-[#4cd7f6]/45'
+                : 'text-[#869397] hover:text-[#dde2f8] hover:bg-[#191f2f]'
+            }`}
+          >
+            <Ruler className="w-4 h-4" />
+          </button>
+
+          {onToggleComparison && (
+            <button
+              type="button"
+              onClick={() => onToggleComparison(!showComparison)}
+              title={
+                showComparison
+                  ? 'Ocultar poligonal PSAD56 sin ajustar (vector ΔD)'
+                  : 'Comparar con poligonal PSAD56 sin ajustar (vector ΔD)'
+              }
+              className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                showComparison
+                  ? 'bg-[#ffb95f]/25 text-[#ffb95f] border border-[#ffb95f]/60'
+                  : 'text-[#bcc9cd] hover:text-[#ffb95f] hover:bg-[#191f2f]'
+              }`}
+            >
+              <Crosshair className="w-4 h-4" />
+            </button>
+          )}
+
+          <div className="w-5 h-px bg-[#242a3a] my-0.5" />
+
+          <button
+            type="button"
+            onClick={() => setLabelSizeOffset((v) => Math.min(5, v + 1))}
+            title="Aumentar tamaño de etiquetas"
+            className="w-8 h-7 rounded-lg flex items-center justify-center font-mono text-[10px] font-bold text-[#bcc9cd] hover:text-[#dde2f8] hover:bg-[#191f2f] transition-colors"
+          >
+            A+
           </button>
           <button
             type="button"
-            onClick={handleRecenter}
-            aria-label="Encuadrar poligonal"
-            title="Encuadrar parcela"
-            className="p-1.5 text-emerald-400 hover:bg-slate-800 transition-colors"
+            onClick={() => setLabelSizeOffset((v) => Math.max(-3, v - 1))}
+            title="Reducir tamaño de etiquetas"
+            className="w-8 h-7 rounded-lg flex items-center justify-center font-mono text-[10px] font-bold text-[#bcc9cd] hover:text-[#dde2f8] hover:bg-[#191f2f] transition-colors"
           >
-            <LocateFixed className="w-3.5 h-3.5" />
+            A-
           </button>
+
+          <div className="w-5 h-px bg-[#242a3a] my-0.5" />
+          <div
+            title="Edición directa bloqueada en vista demo"
+            className="w-8 h-6 rounded-lg flex items-center justify-center text-[#869397]/70"
+          >
+            <Lock className="w-3 h-3" />
+          </div>
         </div>
       </div>
 
-      {/* HUD Inferior Izquierdo: Telemetria de Cursor UTM en Tiempo Real */}
-      <div className="pointer-events-none absolute bottom-2.5 left-2.5 flex flex-wrap items-center gap-2 z-10">
-        <div className="px-2.5 py-1 rounded-md bg-[#0B131E]/90 border border-slate-700/80 backdrop-blur-md font-mono-tabular text-[10px] text-slate-200 flex items-center gap-2">
-          <Compass className="w-3 h-3 text-cyan-400 shrink-0" />
-          {cursorCoords ? (
-            <span>
-              E {cursorCoords.e.toFixed(2)} m · N {cursorCoords.n.toFixed(2)} m
-            </span>
-          ) : (
-            <span>Mueve el cursor sobre el mapa para leer UTM reales ({batch.targetCrs})</span>
-          )}
+      {/* 4. HUD Inferior Izquierdo identico a MapViewer.tsx (linea 2206) */}
+      <div className="absolute bottom-3 left-3 z-10 pointer-events-none">
+        <div className="flex items-center gap-3 px-3 py-1.5 rounded-lg bg-[#151b2b]/92 border border-[#242a3a] backdrop-blur-md text-xs font-mono text-[#bcc9cd] shadow-xl tabular-nums">
+          <span className="text-[#869397] font-bold">{datumShort}</span>
+          <span className="text-[#4cd7f6]">
+            E {cursorCoords ? cursorCoords.e.toFixed(2) : '---.-'} m
+          </span>
+          <span className="text-[#4edea3]">
+            N {cursorCoords ? cursorCoords.n.toFixed(2) : '---.-'} m
+          </span>
         </div>
-        <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#0B131E]/90 border border-slate-700/80 backdrop-blur-md font-mono-tabular text-[10px]">
-          <span className="text-cyan-300 font-bold">― Poligonal {batch.direction === 'canoa_regven' ? 'REGVEN' : 'PSAD56'}</span>
-          {showComparison && <span className="text-amber-300 font-bold">-- Origen sin ajuste</span>}
-        </div>
+      </div>
+
+      {/* 5. Copyright discreto en visor identico a GeoGisCopyright */}
+      <div className="absolute bottom-3 right-3 z-10 pointer-events-none px-2 py-0.5 rounded bg-[#080e1d]/75 border border-[#242a3a]/80 backdrop-blur-sm font-mono text-[10px] text-[#869397]">
+        © 2026 GeoGIS v.6
       </div>
     </div>
   );

@@ -1,16 +1,56 @@
 /**
- * Utilidades geometricas CAD compartidas entre el visor OpenLayers y el motor PDF vectorial.
- * Replica la logica topologica del exportador DXF nativo de GeoGIS6 (`cad_geometry.py`):
- *  - Identificadores de vertices proyectados hacia el EXTERIOR por bisectriz saliente.
- *  - Normales exteriores por lado para rotulos paralelos (Rumbo · Distancia).
- *  - Ticks de esquina rotados a 45 grados.
- *  - Centroide interior garantizado (inclusive para poligonos no convexos).
- *  - Intervalos limpios para reticulas UTM.
+ * Utilidades geométricas CAD y normativa topográfica venezolana (GeoGIS6).
+ * Replica exactamente `cad_geometry.py` y `render.py` de GeoGis_Desktop:
+ *  - Identificadores normalizados P1, P2, ... proyectados al EXTERIOR por bisectriz saliente.
+ *  - Normales exteriores por lado para cotas de distancia solas (sin rumbos sobre el polígono).
+ *  - Ticks topográficos de 45° en ambos extremos de cada segmento (`draw_segment_ticks`).
+ *  - Punto interior garantizado (centroide o polo de inaccesibilidad).
+ *  - Formato de rumbo geodésico venezolano (`N 86°47'50.25" E`) para cuadros de construcción.
+ *  - Escala de impresión ISO A3 horizontal (420x297 mm) y paso limpio de grilla UTM.
  */
 
 export interface Point2D {
   x: number;
   y: number;
+}
+
+/**
+ * Formatea identificador de vértice según norma topográfica GeoGIS6 (`P1`, `P2`, ...).
+ * Convierte `P-01` -> `P1`, dígitos puros `1` -> `P1`.
+ */
+export function normalizeVertexId(rawId: string | number | undefined, fallbackIdx: number): string {
+  const s = String(rawId ?? '').trim().toUpperCase();
+  if (!s) return `P${fallbackIdx}`;
+  if (/^\d+$/.test(s)) return `P${parseInt(s, 10)}`;
+  const dashMatch = s.match(/^([A-Z])-0*(\d+)$/);
+  if (dashMatch) return `${dashMatch[1]}${parseInt(dashMatch[2], 10)}`;
+  return s;
+}
+
+/**
+ * Rumbo geodésico venezolano con dos decimales en los segundos (`N 86°47'50.25" E`),
+ * idéntico a `render.py:get_bearing`.
+ */
+export function formatBearingVenezuela(dx: number, dy: number): string {
+  const angleRad = Math.atan2(Math.abs(dx), Math.abs(dy));
+  const angleDeg = (angleRad * 180) / Math.PI;
+  const d = Math.floor(angleDeg);
+  const mFloat = (angleDeg - d) * 60.0;
+  const m = Math.floor(mFloat);
+  let s = (mFloat - m) * 60.0;
+  let mAdj = m;
+  let dAdj = d;
+  if (s >= 59.995) {
+    s = 0;
+    mAdj += 1;
+    if (mAdj >= 60) {
+      mAdj = 0;
+      dAdj += 1;
+    }
+  }
+  const ns = dy >= 0 ? 'N' : 'S';
+  const ew = dx >= 0 ? 'E' : 'W';
+  return `${ns} ${String(dAdj).padStart(2, '0')}°${String(mAdj).padStart(2, '0')}'${s.toFixed(2).padStart(5, '0')}" ${ew}`;
 }
 
 export function isPointInPolygon(px: number, py: number, polygon: Point2D[]): boolean {
@@ -57,7 +97,7 @@ function pointToSegmentDistSq(p: Point2D, a: Point2D, b: Point2D): number {
 
 /**
  * Encuentra un punto estrictamente interior alejado de los bordes para ubicar
- * la etiqueta central de la parcela (Nombre + Area).
+ * la etiqueta central del predio (`find_guaranteed_interior_point`).
  */
 export function findInteriorCentroid(polygon: Point2D[]): Point2D {
   if (polygon.length === 0) return { x: 0, y: 0 };
@@ -71,23 +111,42 @@ export function findInteriorCentroid(polygon: Point2D[]): Point2D {
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
-  for (const p of polygon) {
-    if (p.x < minX) minX = p.x;
-    if (p.x > maxX) maxX = p.x;
-    if (p.y < minY) minY = p.y;
-    if (p.y > maxY) maxY = p.y;
+  let signedA = 0;
+  let cxArea = 0;
+  let cyArea = 0;
+
+  for (let i = 0; i < polygon.length; i++) {
+    const p1 = polygon[i];
+    const p2 = polygon[(i + 1) % polygon.length];
+    if (p1.x < minX) minX = p1.x;
+    if (p1.x > maxX) maxX = p1.x;
+    if (p1.y < minY) minY = p1.y;
+    if (p1.y > maxY) maxY = p1.y;
+    const cross = p1.x * p2.y - p2.x * p1.y;
+    signedA += cross;
+    cxArea += (p1.x + p2.x) * cross;
+    cyArea += (p1.y + p2.y) * cross;
   }
 
-  const cx = polygon.reduce((s, p) => s + p.x, 0) / polygon.length;
-  const cy = polygon.reduce((s, p) => s + p.y, 0) / polygon.length;
-  if (isPointInPolygon(cx, cy, polygon)) {
-    return { x: cx, y: cy };
+  const fallbackX = polygon.reduce((s, p) => s + p.x, 0) / polygon.length;
+  const fallbackY = polygon.reduce((s, p) => s + p.y, 0) / polygon.length;
+
+  if (Math.abs(signedA) > 1e-9) {
+    const areaCx = cxArea / (3 * signedA);
+    const areaCy = cyArea / (3 * signedA);
+    if (isPointInPolygon(areaCx, areaCy, polygon)) {
+      return { x: areaCx, y: areaCy };
+    }
+  }
+
+  if (isPointInPolygon(fallbackX, fallbackY, polygon)) {
+    return { x: fallbackX, y: fallbackY };
   }
 
   const spanX = Math.max(1e-6, maxX - minX);
   const spanY = Math.max(1e-6, maxY - minY);
   const steps = 12;
-  let bestPoint: Point2D = { x: cx, y: cy };
+  let bestPoint: Point2D = { x: fallbackX, y: fallbackY };
   let bestDistSq = -1;
 
   for (let ix = 1; ix < steps; ix++) {
@@ -131,8 +190,6 @@ export function computeOutwardEdgeNormal(
   if (len < 1e-9) return { x: 0, y: 1 };
 
   const ccw = isPolygonCCW(polygon);
-  // En poligono CCW (E, N), el interior queda a la izquierda (-dy, dx),
-  // luego el exterior inicial es (dy, -dx). Se verifica numericamente con rayo corto.
   let nx = ccw ? dy / len : -dy / len;
   let ny = ccw ? -dx / len : dx / len;
 
@@ -151,8 +208,7 @@ export function computeOutwardEdgeNormal(
 }
 
 /**
- * Bisectriz unitaria en el vertice `curr` garantizada hacia el EXTERIOR del poligono
- * para posicionar los identificadores P-01..Pn fuera del lindero sin solapes internos.
+ * Bisectriz unitaria en el vértice `curr` garantizada hacia el EXTERIOR del polígono.
  */
 export function computeOutwardVertexBisector(
   prev: Point2D,
@@ -190,8 +246,10 @@ export function computeOutwardVertexBisector(
 }
 
 /**
- * Genera los 2 pares de segmentos para ticks de esquina rotados a 45 grados
- * sobre ambos extremos del tramo p1->p2, replicando `draw_segment_ticks` en `cad_geometry.py`.
+ * Genera los 2 pares de segmentos para ticks de esquina de 45°
+ * idénticos a `draw_segment_ticks` en `cad_geometry.py`:
+ *   ux = dx / len, uy = dy / len; px = -uy, py = ux
+ *   d45x = (ux + px) / sqrt(2), d45y = (uy + py) / sqrt(2)
  */
 export function computeSegmentTicks45(
   p1: Point2D,
@@ -203,25 +261,52 @@ export function computeSegmentTicks45(
   const len = Math.hypot(dx, dy);
   if (len < 1e-9) return [];
 
-  const angle = Math.atan2(dy, dx) + Math.PI / 4;
-  const tx = Math.cos(angle) * tickHalfLen;
-  const ty = Math.sin(angle) * tickHalfLen;
+  const ux = dx / len;
+  const uy = dy / len;
+  const px = -uy;
+  const py = ux;
+  const d45x = ((ux + px) / Math.SQRT2) * tickHalfLen;
+  const d45y = ((uy + py) / Math.SQRT2) * tickHalfLen;
 
   return [
     [
-      { x: p1.x - tx, y: p1.y - ty },
-      { x: p1.x + tx, y: p1.y + ty },
+      { x: p1.x - d45x, y: p1.y - d45y },
+      { x: p1.x + d45x, y: p1.y + d45y },
     ],
     [
-      { x: p2.x - tx, y: p2.y - ty },
-      { x: p2.x + tx, y: p2.y + ty },
+      { x: p2.x - d45x, y: p2.y - d45y },
+      { x: p2.x + d45x, y: p2.y + d45y },
     ],
   ];
 }
 
 /**
- * Selecciona un paso limpio y legible (1, 2, 2.5, 5 x 10^n) para la reticula UTM.
+ * Calcula la escala de impresión ISO A3 horizontal replicando exactamente `render.py`.
  */
+export function computePrintScaleA3(dataW: number, dataH: number): number {
+  const padding = 1.35;
+  const scaleW = (Math.max(dataW, 1) * padding) / (0.42 * 0.51);
+  const scaleH = (Math.max(dataH, 1) * padding) / (0.297 * 0.9);
+  const rawScale = Math.max(scaleW, scaleH, 250.0);
+
+  const power = Math.pow(10, Math.floor(Math.log10(rawScale)));
+  const norm = rawScale / power;
+  const snap = norm <= 1.0 ? 1.0 : norm <= 2.0 ? 2.0 : norm <= 2.5 ? 2.5 : norm <= 5.0 ? 5.0 : 10.0;
+  return snap * power;
+}
+
+/**
+ * Paso limpio de grilla UTM idéntico a `render.py:nice_step` (`raw = valueRange / 3.0`).
+ */
+export function computeRenderGridStep(valueRange: number): number {
+  if (!Number.isFinite(valueRange) || valueRange <= 0) return 10;
+  const raw = valueRange / 3.0;
+  const power = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw / power;
+  const mul = norm <= 1.0 ? 1.0 : norm <= 2.0 ? 2.0 : norm <= 5.0 ? 5.0 : 10.0;
+  return mul * power;
+}
+
 export function computeNiceGridStep(span: number, targetDivisions = 6): number {
   const safeSpan = Math.max(1e-3, Math.abs(span));
   const rawStep = safeSpan / Math.max(1, targetDivisions);
