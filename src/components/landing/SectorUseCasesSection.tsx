@@ -8,8 +8,8 @@ const SECTORS = [
     id: 'topografo',
     tab: 'Topógrafo Independiente',
     headline: 'Entrega levantamientos el mismo día sin trasnochos en AutoCAD',
-    body: 'Pasa de entregar planos en 3 días a cerrar el expediente completo el mismo día del levantamiento. Importa tus puntos GNSS, audita la poligonal con RIGIDA02 y exporta la lámina A3 lista para firmar.',
-    badges: ['PATVEN-98 + RIGIDA02', 'Exportación DXF / PDF A3', 'App Android Replanteo AR'],
+    body: 'Pasa de entregar planos en 3 días a cerrar el expediente completo el mismo día del levantamiento. Importa tus puntos GNSS, transforma al datum municipal legal con PATVEN-98 o Bursa-Wolf 7P y exporta la lámina A3 lista para firmar.',
+    badges: ['PATVEN-98 10P + 7P', 'Planos ISO A3 / DXF', 'App Android Replanteo AR'],
     quote:
       'Antes tardaba dos noches cuadrando coordenadas PSAD56 a REGVEN y armando el cuadro de linderos. Con GeoGIS6 lo resuelvo en 20 minutos antes de salir de la obra.',
     author: 'ING. CARLOS MENDOZA — TOPÓGRAFO INDEPENDIENTE, CARABOBO',

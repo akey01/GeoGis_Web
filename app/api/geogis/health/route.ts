@@ -5,9 +5,10 @@ export async function GET() {
   return NextResponse.json({
     ok: true,
     service: 'geogis6-web',
-    engine: 'PATVEN-98 (10P) + RIGIDA02',
+    engine: 'GeoGIS6 Global Cadastral Geodesy Engine (3P/7P/10P)',
     endpoints: {
       transform: '/api/geogis/transform',
+      previewPdf: '/api/geogis/preview-pdf',
       export: '/api/geogis/export',
       lead: '/api/geogis/lead',
     },

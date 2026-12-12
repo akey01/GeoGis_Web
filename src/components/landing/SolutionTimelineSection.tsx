@@ -17,7 +17,7 @@ const STEPS = [
     tag: 'TRANSFORMA Y AUDITA',
     icon: CheckCircle2,
     title: 'Precisión geodésica y QA/QC',
-    desc: 'Reproyecta automáticamente entre husos UTM 18N, 19N y 20N con PATVEN-98 (10P) y RIGIDA02, verifica cabida legal, detecta solapamientos y genera aclaratorias técnicas.',
+    desc: 'Reproyecta desde datums antiguos al marco catastral oficial vigente en Venezuela (SIRGAS-REGVEN con PATVEN-98 10P, Helmert 7P y SAD69) y en 11 países más, verificando cabida legal y solapamientos.',
   },
   {
     num: '03',
@@ -36,10 +36,10 @@ const GALLERY_PREVIEWS = [
     caption: 'Dashboard Web con visor satelital OpenLayers 10 GPU y transformación PATVEN-98 en tiempo real.',
   },
   {
-    id: 'rigida',
-    label: 'Ajuste RIGIDA02 + Linderos',
-    src: '/assets/screenshots/03-web-rigida02-adicora.png',
-    caption: 'Control de traslación rígida IGVSB (-204.330 / -311.540 m) e invariancia métrica submilimétrica.',
+    id: 'parcelas',
+    label: 'Control Multiparcela y Catastro',
+    src: '/assets/screenshots/04-web-parcelas-proyectos.png',
+    caption: 'Gestión unificada de proyectos prediales, cálculo de áreas Shoelace, rumbos geodésicos e invariancia métrica.',
   },
   {
     id: 'mobile',

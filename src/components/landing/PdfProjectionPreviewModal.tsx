@@ -2,17 +2,16 @@
 
 import React, { useEffect, useState } from 'react';
 import { ExternalLink, FileText, Loader2, ShieldAlert, X } from 'lucide-react';
-import type { InputVertex, TransformDirection, TransformMethod, UtmZone } from '@/src/lib/geo-engine';
+import type { InputVertex } from '@/src/lib/geo-engine';
 
 interface PdfProjectionPreviewModalProps {
   open: boolean;
   onClose: () => void;
   parcelName: string;
-  huso: UtmZone;
-  method: TransformMethod;
-  direction: TransformDirection;
-  deltaEste?: number;
-  deltaNorte?: number;
+  profileId: string;
+  profileLabel: string;
+  zoneLabel: string;
+  huso: number;
   estado?: string;
   municipio?: string;
   parroquia?: string;
@@ -23,11 +22,10 @@ export default function PdfProjectionPreviewModal({
   open,
   onClose,
   parcelName,
+  profileId,
+  profileLabel,
+  zoneLabel,
   huso,
-  method,
-  direction,
-  deltaEste,
-  deltaNorte,
   estado,
   municipio,
   parroquia,
@@ -54,11 +52,8 @@ export default function PdfProjectionPreviewModal({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             parcelName,
+            profileId,
             huso,
-            method,
-            direction,
-            deltaEste,
-            deltaNorte,
             estado,
             municipio,
             parroquia,
@@ -93,7 +88,7 @@ export default function PdfProjectionPreviewModal({
       active = false;
       if (generatedUrl) URL.revokeObjectURL(generatedUrl);
     };
-  }, [open, parcelName, huso, method, direction, deltaEste, deltaNorte, estado, municipio, parroquia, vertices]);
+  }, [open, parcelName, profileId, huso, estado, municipio, parroquia, vertices]);
 
   useEffect(() => {
     if (!open) return;
@@ -125,7 +120,7 @@ export default function PdfProjectionPreviewModal({
                 Resultado Gráfico PDF · {parcelName}
               </h3>
               <p className="text-[11px] font-mono-tabular text-[#bcc9cd] truncate">
-                Plano Vectorial ISO A3 Horizontal · Estándar CTB Monocromático GeoGIS6 (IGVSB / SUNAC)
+                Plano Vectorial ISO A3 Horizontal · Estándar CTB Monocromático GeoGIS6
               </p>
             </div>
           </div>
@@ -181,14 +176,14 @@ export default function PdfProjectionPreviewModal({
           )}
         </div>
 
-        {/* Footer informativo: Restriccion de entrega comercial */}
+        {/* Footer informativo */}
         <div className="px-4 sm:px-6 py-2.5 border-t border-slate-800 bg-[#080e1d] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#869397]">
           <span>
             Vista previa exclusiva de demostración gráfica. Los archivos editables DXF, CivilCAD TXT
             y KML requieren licencia GeoGIS6 activa.
           </span>
           <span className="font-mono-tabular text-[#4edea3] font-semibold">
-            {method === 'badekas' ? 'PATVEN-98 (10P)' : 'RIGIDA02'} · Huso {huso}N
+            {profileLabel} · Zona {zoneLabel}
           </span>
         </div>
       </div>

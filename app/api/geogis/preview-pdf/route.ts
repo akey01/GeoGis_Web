@@ -12,21 +12,15 @@ import {
   normalizeVertexId,
   type Point2D,
 } from '@/src/lib/cad-geometry';
-import {
-  GeoEngine,
-  type TransformDirection,
-  type TransformMethod,
-  type UtmZone,
-} from '@/src/lib/geo-engine';
+import { DATUM_PROFILES, GeoEngine } from '@/src/lib/geo-engine';
 
 const PreviewPdfSchema = z.object({
   parcelName: z.string().min(1).max(80).default('PARCELA ACTIVA'),
-  huso: z.union([z.literal(18), z.literal(19), z.literal(20)]).default(19),
-  method: z.enum(['badekas', 'rigida02']).default('badekas'),
-  direction: z.enum(['canoa_regven', 'regven_canoa']).default('canoa_regven'),
-  deltaEste: z.number().finite().optional(),
-  deltaNorte: z.number().finite().optional(),
-  cotaGeoidal: z.number().finite().optional(),
+  profileId: z
+    .string()
+    .refine((id) => Boolean(DATUM_PROFILES[id]), 'Perfil geodésico no válido')
+    .default('ve_canoa_patven98'),
+  huso: z.number().int().min(1).max(60).optional(),
   estado: z.string().max(60).optional(),
   municipio: z.string().max(60).optional(),
   parroquia: z.string().max(60).optional(),
@@ -143,12 +137,8 @@ export async function POST(request: Request) {
 
     const {
       parcelName,
+      profileId,
       huso,
-      method,
-      direction,
-      deltaEste,
-      deltaNorte,
-      cotaGeoidal,
       estado,
       municipio,
       parroquia,
@@ -156,13 +146,10 @@ export async function POST(request: Request) {
     } = parsed.data;
 
     const batch = GeoEngine.transformBatch(vertices, {
-      huso: huso as UtmZone,
-      method: method as TransformMethod,
-      direction: direction as TransformDirection,
-      deltaEste,
-      deltaNorte,
-      cotaGeoidal,
+      profileId,
+      huso,
     });
+    const activeProfile = DATUM_PROFILES[batch.profileId] || DATUM_PROFILES.ve_canoa_patven98;
 
     const ptsWorld: Point2D[] = batch.resultados.map((r) => ({ x: r.este, y: r.norte }));
     const idsNormalized = batch.resultados.map((r, idx) => normalizeVertexId(r.id, idx + 1));
@@ -431,8 +418,7 @@ export async function POST(request: Request) {
 
     // 5. Esquina inferior izquierda de map_box: Cuadro de Datos + Barra de Escala Grafica
     drawCellRect(page, infoBoxX, infoBoxY, infoBoxW, infoBoxH, 0.75, true);
-    const zonaLabel = `${huso}N`;
-    const datumStr = `REGVEN (SIRGAS) / UTM ZONA ${zonaLabel}`;
+    const datumStr = `${batch.legalDatumName} / UTM ${batch.zoneLabel}`;
     const areaTotalTxt =
       batch.stats.areaM2 >= 10000
         ? `AREA TOTAL: ${batch.stats.areaM2.toFixed(2)} m² (${batch.stats.areaHa.toFixed(4)} ha)`
@@ -555,7 +541,7 @@ export async function POST(request: Request) {
       drawFittedCenteredText(
         page,
         fontBold,
-        direction === 'canoa_regven' ? 'COORDENADAS REGVEN (UTM)' : 'COORDENADAS PSAD56 (UTM)',
+        `COORDENADAS ${batch.legalShort} (UTM ${batch.zoneLabel})`,
         tblX + tblW / 2,
         curTopY - hdrH - subHdrH / 2,
         tblW,
@@ -697,9 +683,7 @@ export async function POST(request: Request) {
     page.drawLine({ start: { x: sx, y: sY }, end: { x: sx + sw, y: sY }, thickness: 0.6, color: CTB_BLACK });
     page.drawText('ANTECEDENTES Y OBSERVACIONES', { x: sx + 7, y: sY + sUnit * 9.0, size: 6.4, font: fontBold, color: CTB_BLACK });
     const obsLines = wrapLines(
-      `TRANSFORMACION GEODESICA ${batch.sourceCrs} -> ${batch.targetCrs} METODO ${
-        method === 'badekas' ? 'PATVEN-98 (10P)' : 'RIGIDA02 IGVSB'
-      }. DELTA LINEAL dD=${batch.deltaPromedioM.toFixed(3)} m (AZ ${batch.azimutDesplazamientoDeg.toFixed(
+      `TRANSFORMACION OFICIAL ${batch.countryName.toUpperCase()} (${batch.authority}): ${batch.sourceCrs} -> ${batch.targetCrs} (${activeProfile.methodSummary}). DELTA LINEAL dD=${batch.deltaPromedioM.toFixed(3)} m (AZ ${batch.azimutDesplazamientoDeg.toFixed(
         2,
       )}°). FACTOR ESCALA k=${batch.projection.scaleFactorK.toFixed(6)}. INVARIANZA QA/QC=${batch.maxDistDiffMm.toFixed(2)} mm.`,
       44,
@@ -738,7 +722,7 @@ export async function POST(request: Request) {
 
     page.drawText('ZONIFICACION', { x: sx + sw * 0.62, y: sY + sUnit * 18.0, size: 5.8, font: fontBold, color: CTB_BLACK });
     page.drawText('ZONA: URB/RUR', { x: sx + sw * 0.62, y: sY + sUnit * 15.0, size: 5.2, font: fontReg, color: CTB_BLACK });
-    page.drawText(`HUSO: ${huso}N`, { x: sx + sw * 0.62, y: sY + sUnit * 13.5, size: 5.2, font: fontReg, color: CTB_BLACK });
+    page.drawText(`HUSO: ${batch.zoneLabel}`, { x: sx + sw * 0.62, y: sY + sUnit * 13.5, size: 5.2, font: fontReg, color: CTB_BLACK });
     page.drawText('CATASTRAL: S/N', { x: sx + sw * 0.62, y: sY + sUnit * 12.0, size: 5.2, font: fontReg, color: CTB_BLACK });
 
     // Rosa de los vientos geometrica (draw_compass_rose en render.py)

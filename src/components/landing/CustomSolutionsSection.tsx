@@ -21,8 +21,8 @@ const CUSTOM_STEPS = [
   },
   {
     num: '03',
-    title: 'Configuración y calibración local',
-    desc: 'Ajustamos plantillas DXF/PDF A3 con tu cajetín y logotipo, parámetros locales RIGIDA02 y reglas QA/QC.',
+    title: 'Configuración y normativa local',
+    desc: 'Ajustamos plantillas DXF/PDF A3 con tu cajetín y logotipo, marcos geodésicos nacionales oficiales y reglas QA/QC.',
   },
   {
     num: '04',
@@ -136,7 +136,7 @@ export default function CustomSolutionsSection({
           </h2>
           <p className="mt-3 text-base text-slate-600 leading-relaxed">
             Adaptamos GeoGIS6 a las ordenanzas de tu municipio, plantillas de planos, marca blanca,
-            calibraciones locales RIGIDA02 o flujos internos de tu firma o constructora.
+            marcos geodésicos oficiales de tu país o flujos internos de tu firma o constructora.
           </p>
 
           <div className="mt-8 space-y-4">

@@ -21,9 +21,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'GeoGIS6 — Ingeniería Geodésica y Catastral | PSAD56 ↔ REGVEN & AutoCAD DXF',
+  title: 'GeoGIS6 — Ingeniería Geodésica y Catastral | Venezuela y Catastro Global',
   description:
-    'Deja de perder días corrigiendo coordenadas. Software geodésico y catastral para Venezuela: motor PATVEN-98 (10P) y RIGIDA02, zonas UTM 18N/19N/20N, visor OpenLayers, replanteo AR ENU y exportación directa a DXF, CivilCAD y PDF A3.',
+    'Software geodésico y catastral para Venezuela y el mundo: conversión oficial desde datums históricos hacia SIRGAS-REGVEN, MAGNA-SIRGAS, ETRS89, NAD83 e ITRF, visor OpenLayers, replanteo AR ENU y planos ISO A3.',
   icons: {
     icon: '/images/geogis6-isotipo.png',
     apple: '/images/geogis6-isotipo.png',

@@ -1,14 +1,13 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { GeoEngine, type TransformDirection, type TransformMethod, type UtmZone } from '@/src/lib/geo-engine';
+import { DATUM_PROFILES, GeoEngine } from '@/src/lib/geo-engine';
 
 const TransformSchema = z.object({
-  huso: z.union([z.literal(18), z.literal(19), z.literal(20)]).default(19),
-  method: z.enum(['badekas', 'rigida02']).default('badekas'),
-  direction: z.enum(['canoa_regven', 'regven_canoa']).default('canoa_regven'),
-  deltaEste: z.number().finite().optional(),
-  deltaNorte: z.number().finite().optional(),
-  cotaGeoidal: z.number().finite().optional(),
+  profileId: z
+    .string()
+    .refine((id) => Boolean(DATUM_PROFILES[id]), 'Perfil geodésico no válido')
+    .default('ve_canoa_patven98'),
+  huso: z.number().int().min(1).max(60).optional(),
   vertices: z
     .array(
       z.object({
@@ -34,14 +33,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const { huso, method, direction, deltaEste, deltaNorte, cotaGeoidal, vertices } = parsed.data;
+    const { profileId, huso, vertices } = parsed.data;
     const batch = GeoEngine.transformBatch(vertices, {
-      huso: huso as UtmZone,
-      method: method as TransformMethod,
-      direction: direction as TransformDirection,
-      deltaEste,
-      deltaNorte,
-      cotaGeoidal,
+      profileId,
+      huso,
     });
 
     return NextResponse.json({

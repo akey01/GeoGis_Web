@@ -11,7 +11,7 @@ export default function HeroSection() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono-tabular font-bold uppercase tracking-widest text-emerald-300 mb-6">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-          Ingeniería Geodésica y Catastral · Venezuela
+          Ingeniería Geodésica y Catastral · Venezuela y Alcance Global
         </div>
 
         <h1 className="font-display text-3xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight text-white max-w-4xl mx-auto leading-[1.1]">
@@ -20,9 +20,10 @@ export default function HeroSection() {
         </h1>
 
         <p className="mt-5 text-base sm:text-lg text-slate-300 max-w-3xl mx-auto leading-relaxed">
-          Software geodésico diseñado para topógrafos, firmas de ingeniería y oficinas de catastro en
-          Venezuela. Transformación La Canoa PSAD56 ↔ SIRGAS-REGVEN con precisión submilimétrica,
-          auditoría QA/QC automática y exportación directa a AutoCAD y CivilCAD.
+          Software geodésico diseñado para topógrafos, firmas de ingeniería y oficinas de catastro
+          municipal en Venezuela y el mundo. Conversión oficial desde datums históricos (PSAD56,
+          Bogotá 75, ED50, SAD69, NAD27) hacia el marco catastral legal vigente (SIRGAS-REGVEN,
+          MAGNA-SIRGAS, ETRS89, NAD83, ITRF) con precisión submilimétrica y auditoría QA/QC.
         </p>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">

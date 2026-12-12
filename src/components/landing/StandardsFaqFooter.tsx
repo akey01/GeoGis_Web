@@ -11,9 +11,9 @@ const STANDARDS = [
   'SUNAC',
   'SAREN',
   'PATVEN-98 (10P)',
-  'RIGIDA02',
-  'UTM 18N/19N/20N',
-  'DXF',
+  'SIRGAS / ETRS89 / NAD83',
+  'UTM Global N/S',
+  'ISO A3 CTB',
   'CivilCAD P,E,N,Z,D',
   'GeoJSON',
   'GML',
@@ -21,8 +21,8 @@ const STANDARDS = [
 
 const FAQS = [
   {
-    q: '¿Qué precisión tiene la transformación PSAD56 a REGVEN?',
-    a: 'GeoGIS6 utiliza los parámetros oficiales PATVEN-98 (Molodensky-Badekas de 10 parámetros con pivote La Canoa, validados < 0.1 mm frente a CIDIAT-ULA) junto con la grilla RIGIDA02 del IGVSB (-204.330 m Este / -311.540 m Norte) y auditoría de invariancia métrica.',
+    q: '¿Qué precisión tiene la transformación de datums antiguos al marco legal?',
+    a: 'GeoGIS6 aplica parámetros geodésicos oficiales de cada país: en Venezuela utiliza PATVEN-98 (Molodensky-Badekas de 10 parámetros con pivote La Canoa), Bursa-Wolf 7P IGVSB, Loma Quintana 1911 y SAD69 hacia SIRGAS-REGVEN; y a nivel internacional cubre IGAC, IGM, IGN, IBGE, INEGI, DGC España (ETRS89) y NGS (NAD83) con auditoría de invariancia métrica.',
   },
   {
     q: '¿Funciona sin conexión a internet en campo?',

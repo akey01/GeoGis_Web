@@ -24,15 +24,15 @@ const PAIN_CARDS = [
 
 const WITHOUT_LIST = [
   'Hojas de Excel propensas a errores de fórmula',
-  'Conversión manual sin ajuste geodésico local RIGIDA02',
+  'Conversión manual sin parámetros oficiales (10P / 7P) del país',
   'Hasta 3 días de gabinete por cada levantamiento',
   'Alto riesgo de rechazo por cabida en Catastro y Registro',
 ];
 
 const WITH_LIST = [
-  'Motor PATVEN-98 (10 parámetros) + RIGIDA02 integrado',
+  'Motor oficial PATVEN-98 (10P), Bursa-Wolf 7P y Molodensky 3P multipaís',
   'Auditoría QA/QC automática de cabida y solapamientos',
-  'DXF (MENSURA_BASE00), CivilCAD P,E,N,Z,D y PDF A3 en minutos',
+  'Láminas PDF A3 monocromáticas, DXF y CivilCAD listos para gabinete',
   'App Android con Replanteo AR (cámara y sensores ENU)',
 ];
 
