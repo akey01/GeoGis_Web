@@ -22,19 +22,19 @@ const STANDARDS = [
 const FAQS = [
   {
     q: '¿Qué precisión tiene la transformación de datums antiguos al marco legal?',
-    a: 'GeoGIS6 aplica parámetros geodésicos oficiales de cada país: en Venezuela utiliza PATVEN-98 (Molodensky-Badekas de 10 parámetros con pivote La Canoa), Bursa-Wolf 7P IGVSB, Loma Quintana 1911 y SAD69 hacia SIRGAS-REGVEN; y a nivel internacional cubre IGAC, IGM, IGN, IBGE, INEGI, DGC España (ETRS89) y NGS (NAD83) con auditoría de invariancia métrica.',
+    a: 'GeoCerm6 aplica parámetros geodésicos oficiales de cada país: en Venezuela utiliza PATVEN-98 (Molodensky-Badekas de 10 parámetros con pivote La Canoa), Bursa-Wolf 7P IGVSB, Loma Quintana 1911 y SAD69 hacia SIRGAS-REGVEN; y a nivel internacional cubre IGAC, IGM, IGN, IBGE, INEGI, DGC España (ETRS89) y NGS (NAD83) con auditoría de invariancia métrica.',
   },
   {
     q: '¿Funciona sin conexión a internet en campo?',
-    a: 'Sí. El cliente GeoGIS6 Android APK guarda proyectos locales y permite ejecutar replanteo AR con cámara y sensores ENU en campo sin cobertura, sincronizando luego con GeoGis_Desktop y Supabase.',
+    a: 'Sí. El cliente GeoCerm6 Android APK guarda proyectos locales y permite ejecutar replanteo AR con cámara y sensores ENU en campo sin cobertura, sincronizando luego con GeoCerm6 Desktop y Supabase.',
   },
   {
     q: '¿Puedo probar el software antes de contratar un plan?',
-    a: 'Sí. Puedes explorar el motor geodésico OpenLayers arriba con cartografía satelital real, vector de desplazamiento ΔD y generación de vista previa gráfica vectorial en PDF, o solicitar una cuenta Demo supervisada.',
+    a: 'Sí. Al registrarte obtienes 14 días gratis del Plan Profesional con Proyecto Demo UTM 19N incluido, o puedes probar arriba el motor OpenLayers con cartografía satelital y vista previa vectorial en PDF.',
   },
   {
-    q: '¿Pueden adaptar GeoGIS6 con el logotipo y plantillas DXF de mi empresa o alcaldía?',
-    a: 'Sí. En la modalidad A Medida configuramos cajetines DXF/PDF A3 propios, calibraciones por sector, flujos de aclaratorias catastrales y despliegue dedicado con control de dispositivos en Supabase.',
+    q: '¿Pueden adaptar GeoCerm6 con el logotipo y plantillas DXF de mi empresa o alcaldía?',
+    a: 'Sí. Los planes Profesional y Corporativo permiten subir tu logotipo propio en planos DXF, memorias DOCX y reportes, y en Corporativo diseñamos cajetines y formatos institucionales oficiales con doble logotipo.',
   },
 ];
 
@@ -113,18 +113,20 @@ export default function StandardsFaqFooter() {
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <a
-              href="#a-medida"
+              href={getDesktopAuthUrl('trial')}
+              target="_blank"
+              rel="noopener noreferrer"
               className="px-6 py-3.5 rounded-xl bg-[#10B981] hover:bg-emerald-400 text-[#061017] text-sm font-extrabold transition-colors"
             >
-              Agenda una Demo de 15 min
+              Probar gratis 14 días
             </a>
             <a
-              href={getDesktopAuthUrl('demo')}
+              href={getDesktopAuthUrl('login')}
               target="_blank"
               rel="noopener noreferrer"
               className="px-5 py-3.5 rounded-xl border border-slate-700 hover:border-emerald-400/60 text-white text-sm font-bold transition-colors"
             >
-              Abrir Demo Web
+              Iniciar Sesión
             </a>
             <a
               href={PUBLIC_CONFIG.apkDownloadUrl}
@@ -143,7 +145,7 @@ export default function StandardsFaqFooter() {
           <div className="flex flex-col sm:flex-row items-center gap-3">
             <GeoGisLogo variant="compact" />
             <span className="text-xs text-slate-400">
-              © {new Date().getFullYear()} GeoGIS6. Ingeniería Geodésica y Catastral — Estándares IGVSB / SIRGAS-REGVEN / EPSG:2201-2203.
+              © {new Date().getFullYear()} GeoCerm6 by PCRM C.A. Ingeniería Geodésica y Catastral — Estándares IGVSB / SIRGAS-REGVEN / EPSG:2201-2203.
             </span>
           </div>
 

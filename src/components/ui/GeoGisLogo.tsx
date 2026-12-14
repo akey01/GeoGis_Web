@@ -3,7 +3,7 @@
 import React from 'react';
 import { cn } from '@/src/lib/utils';
 
-export const GEOGIS_ISOTIPO_SRC = '/images/geogis6-isotipo.png';
+export const GEOGIS_ISOTIPO_SRC = '/images/akeygis6-isotipo.png';
 
 export type GeoGisLogoVariant = 'horizontal' | 'compact' | 'icon';
 
@@ -15,7 +15,7 @@ export interface GeoGisLogoProps {
 }
 
 /**
- * Logotipo oficial GeoGIS6: isotipo circular a la izquierda + tipografía nítida a la derecha.
+ * Logotipo oficial GeoCerm6 by PCRM C.A.: isotipo circular a la izquierda + tipografía nítida a la derecha.
  */
 export function GeoGisLogo({
   variant = 'horizontal',
@@ -26,7 +26,7 @@ export function GeoGisLogo({
   if (variant === 'icon') {
     return (
       <span
-        aria-label="GeoGIS6 - Geographic Information Systems"
+        aria-label="GeoCerm6 by PCRM C.A."
         className={cn(
           'inline-flex items-center justify-center w-9 h-9 shrink-0 select-none',
           className,
@@ -35,11 +35,11 @@ export function GeoGisLogo({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={GEOGIS_ISOTIPO_SRC}
-          alt="GeoGIS6"
+          alt="GeoCerm6"
           width={36}
           height={36}
           draggable={false}
-          className="w-full h-full object-contain drop-shadow-[0_1px_6px_rgba(16,185,129,0.25)]"
+          className="w-full h-full object-contain drop-shadow-[0_1px_6px_rgba(20,184,166,0.28)]"
         />
       </span>
     );
@@ -50,7 +50,7 @@ export function GeoGisLogo({
 
   return (
     <span
-      aria-label="GeoGIS6 - Geographic Information Systems"
+      aria-label="GeoCerm6 by PCRM C.A."
       className={cn(
         'inline-flex items-center shrink-0 select-none',
         isHorizontal ? 'gap-2.5 h-10' : 'gap-2 h-9',
@@ -60,12 +60,12 @@ export function GeoGisLogo({
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={GEOGIS_ISOTIPO_SRC}
-        alt="GeoGIS6"
+        alt="GeoCerm6"
         width={36}
         height={36}
         draggable={false}
         className={cn(
-          'object-contain shrink-0 drop-shadow-[0_1px_6px_rgba(16,185,129,0.22)]',
+          'object-contain shrink-0 drop-shadow-[0_1px_6px_rgba(20,184,166,0.25)]',
           isHorizontal ? 'w-9 h-9' : 'w-8 h-8',
         )}
       />
@@ -76,8 +76,8 @@ export function GeoGisLogo({
             isHorizontal ? 'text-[18px]' : 'text-[15px]',
           )}
         >
-          <span className={theme === 'light' ? 'text-[#0B131E]' : 'text-[#FFFFFF]'}>GEOGIS</span>
-          <span className="text-[#10B981]">6</span>
+          <span className={theme === 'light' ? 'text-[#0B131E]' : 'text-[#FFFFFF]'}>GEOCERM</span>
+          <span className="text-[#14B8A6]">6</span>
         </span>
         {shouldShowSubtitle && (
           <span
@@ -86,7 +86,7 @@ export function GeoGisLogo({
               theme === 'light' ? 'text-slate-500' : 'text-[#8A99AD]',
             )}
           >
-            GEOGRAPHIC INFORMATION SYSTEMS
+            BY PCRM C.A.
           </span>
         )}
       </span>

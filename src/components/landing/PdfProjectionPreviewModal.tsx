@@ -106,7 +106,7 @@ export default function PdfProjectionPreviewModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm p-2 sm:p-5"
       role="dialog"
       aria-modal="true"
-      aria-label="Plano Vectorial PDF A3 de GeoGIS6"
+      aria-label="Plano Vectorial PDF A3 de GeoCerm6 by PCRM C.A."
     >
       <div className="relative w-full max-w-6xl h-[90vh] rounded-2xl bg-[#0D1724] border border-slate-700/80 shadow-2xl flex flex-col overflow-hidden">
         {/* Header Modal */}
@@ -120,7 +120,7 @@ export default function PdfProjectionPreviewModal({
                 Resultado Gráfico PDF · {parcelName}
               </h3>
               <p className="text-[11px] font-mono-tabular text-[#bcc9cd] truncate">
-                Plano Vectorial ISO A3 Horizontal · Estándar CTB Monocromático GeoGIS6
+                Plano Vectorial ISO A3 Horizontal · Estándar CTB Monocromático GeoCerm6 by PCRM C.A.
               </p>
             </div>
           </div>
@@ -180,7 +180,7 @@ export default function PdfProjectionPreviewModal({
         <div className="px-4 sm:px-6 py-2.5 border-t border-slate-800 bg-[#080e1d] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#869397]">
           <span>
             Vista previa exclusiva de demostración gráfica. Los archivos editables DXF, CivilCAD TXT
-            y KML requieren licencia GeoGIS6 activa.
+            y KML requieren licencia GeoCerm6 activa.
           </span>
           <span className="font-mono-tabular text-[#4edea3] font-semibold">
             {profileLabel} · Zona {zoneLabel}

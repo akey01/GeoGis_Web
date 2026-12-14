@@ -217,7 +217,7 @@ export async function POST(request: Request) {
 
     const pdfDoc = await PDFDocument.create();
     pdfDoc.setTitle(sanitizeWinAnsi(`Plano Mensura ISO A3 - ${parcelName}`));
-    pdfDoc.setProducer('GeoGIS6 Geodesic Engine (IGVSB / SUNAC CTB)');
+    pdfDoc.setProducer('AkeyGIS6 Geodesic Engine (IGVSB / SUNAC CTB)');
     const page = pdfDoc.addPage([PAGE_W, PAGE_H]);
 
     const fontReg = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -802,7 +802,7 @@ export async function POST(request: Request) {
         ['FECHA', todayStr],
         ['REVISION', '0'],
         ['PROFESIONAL', 'ING. GEODESTA'],
-        ['C.I.V.', 'GEOGIS6'],
+        ['C.I.V.', 'AKEYGIS6'],
         ['MUNICIPIO', munTxt],
         ['ESTADO', estTxt],
       ];
@@ -826,7 +826,7 @@ export async function POST(request: Request) {
     }
 
     // 8. Marca de agua DEMO oficial (capa DEMO_WATERMARK_GEOTRANSFORMER)
-    const wmMain = 'VERSION DEMO - GEOGIS6 - SIN VALIDEZ CATASTRAL OFICIAL';
+    const wmMain = 'VERSION DEMO - AKEYGIS6 - SIN VALIDEZ CATASTRAL OFICIAL';
     const wmSub = 'DOCUMENTO DE EVALUACION TECNICA - PROHIBIDA SU REPRODUCCION COMERCIAL';
     page.drawText(wmMain, {
       x: mapBox.x + 55,
@@ -857,7 +857,7 @@ export async function POST(request: Request) {
     });
 
     // 9. Copyright oficial entre marcos inferior derecho
-    const copyTxt = sanitizeWinAnsi('© 2026 GeoGIS v.6');
+    const copyTxt = sanitizeWinAnsi('© 2026 AkeyGIS6');
     const copyW = fontReg.widthOfTextAtSize(copyTxt, 6.2);
     page.drawText(copyTxt, {
       x: inner.x + inner.w - copyW,
@@ -874,7 +874,7 @@ export async function POST(request: Request) {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `inline; filename="${encodeURIComponent(
           parcelName.replace(/[^a-zA-Z0-9_-]+/g, '_'),
-        )}_plano_a3_geogis6.pdf"`,
+        )}_plano_a3_akeygis6.pdf"`,
         'Cache-Control': 'no-store',
       },
     });

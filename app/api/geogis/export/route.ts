@@ -6,7 +6,7 @@ export async function POST() {
       ok: false,
       code: 'PUBLIC_FILE_EXPORT_DISABLED',
       error:
-        'Las descargas de archivos CAD/SIG (DXF, CivilCAD TXT, KML, GeoJSON y GML) están deshabilitadas en la demostración pública. Utiliza el botón "Ver Resultado Gráfico (PDF)" en /api/geogis/preview-pdf o inicia sesión con una licencia activa en GeoGIS6.',
+        'Las descargas de archivos CAD/SIG (DXF, CivilCAD TXT, KML, GeoJSON y GML) están deshabilitadas en la demostración pública. Utiliza el botón "Ver Resultado Gráfico (PDF)" en /api/geogis/preview-pdf o inicia sesión con una licencia activa en AkeyGIS6.',
     },
     { status: 403 },
   );

@@ -11,7 +11,7 @@ const SECTORS = [
     body: 'Pasa de entregar planos en 3 días a cerrar el expediente completo el mismo día del levantamiento. Importa tus puntos GNSS, transforma al datum municipal legal con PATVEN-98 o Bursa-Wolf 7P y exporta la lámina A3 lista para firmar.',
     badges: ['PATVEN-98 10P + 7P', 'Planos ISO A3 / DXF', 'App Android Replanteo AR'],
     quote:
-      'Antes tardaba dos noches cuadrando coordenadas PSAD56 a REGVEN y armando el cuadro de linderos. Con GeoGIS6 lo resuelvo en 20 minutos antes de salir de la obra.',
+      'Antes tardaba dos noches cuadrando coordenadas PSAD56 a REGVEN y armando el cuadro de linderos. Con GeoCerm6 lo resuelvo en 20 minutos antes de salir de la obra.',
     author: 'ING. CARLOS MENDOZA — TOPÓGRAFO INDEPENDIENTE, CARABOBO',
   },
   {
@@ -28,7 +28,7 @@ const SECTORS = [
     id: 'constructora',
     tab: 'Constructora',
     headline: 'Del replanteo de linderos en obra a entregables CivilCAD y GIS',
-    body: 'Conecta a los ingenieros residentes en obra con GeoGIS6 Android para replanteo por cámara y sensores ENU, mientras oficina técnica consolida polígonos, movimiento de parcelas y entregables DXF.',
+    body: 'Conecta a los ingenieros residentes en obra con GeoCerm6 Android para replanteo por cámara y sensores ENU, mientras oficina técnica consolida polígonos, movimiento de parcelas y entregables DXF.',
     badges: ['Replanteo AR Cámara/ENU', 'CivilCAD P,E,N,Z,D', 'GeoJSON y KMZ'],
     quote:
       'Poder revisar desde oficina exactamente el mismo polígono que la cuadrilla está replanteando en campo redujo retrabajos desde la primera semana.',

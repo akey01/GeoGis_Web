@@ -12,13 +12,15 @@ export const PUBLIC_CONFIG = {
 } as const;
 
 export function getDesktopAuthUrl(
-  intent: 'login' | 'demo' | 'register' | 'dashboard',
-  utmSource = 'geogis_web_proto4',
+  intent: 'login' | 'demo' | 'register' | 'trial' | 'dashboard',
+  utmSource = 'geocerm6_web',
 ): string {
   const base = PUBLIC_CONFIG.desktopUrl;
   switch (intent) {
     case 'demo':
       return `${base}/login?role=demo&source=${encodeURIComponent(utmSource)}`;
+    case 'trial':
+      return `${base}/register?plan=profesional&trial=14&source=${encodeURIComponent(utmSource)}`;
     case 'register':
       return `${base}/register?source=${encodeURIComponent(utmSource)}`;
     case 'dashboard':

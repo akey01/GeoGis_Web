@@ -21,12 +21,12 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'GeoGIS6 — Ingeniería Geodésica y Catastral | Venezuela y Catastro Global',
+  title: 'GeoCerm6 by PCRM C.A. — Plataforma SaaS de Ingeniería Geodésica y Catastral',
   description:
-    'Software geodésico y catastral para Venezuela y el mundo: conversión oficial desde datums históricos hacia SIRGAS-REGVEN, MAGNA-SIRGAS, ETRS89, NAD83 e ITRF, visor OpenLayers, replanteo AR ENU y planos ISO A3.',
+    'Plataforma SaaS geodésica y catastral desarrollada por PCRM C.A.: conversión oficial desde datums históricos hacia SIRGAS-REGVEN, MAGNA-SIRGAS, ETRS89, NAD83 e ITRF, visor OpenLayers con GeoTIFF, replanteo AR ENU y planos ISO A3 con marca empresarial y formatos institucionales.',
   icons: {
-    icon: '/images/geogis6-isotipo.png',
-    apple: '/images/geogis6-isotipo.png',
+    icon: '/images/akeygis6-isotipo.png',
+    apple: '/images/akeygis6-isotipo.png',
   },
 };
 

@@ -5,7 +5,7 @@ export async function GET() {
   return NextResponse.json({
     ok: true,
     service: 'geogis6-web',
-    engine: 'GeoGIS6 Global Cadastral Geodesy Engine (3P/7P/10P)',
+    engine: 'AkeyGIS6 Global Cadastral Geodesy Engine (3P/7P/10P)',
     endpoints: {
       transform: '/api/geogis/transform',
       previewPdf: '/api/geogis/preview-pdf',

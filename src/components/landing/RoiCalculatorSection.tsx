@@ -35,7 +35,7 @@ export default function RoiCalculatorSection({ onSelectRoiSummary }: RoiCalculat
             Calculadora de ROI
           </span>
           <h2 className="font-display mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0B131E]">
-            Calcula tu ahorro mensual con GeoGIS6
+            Calcula tu ahorro mensual con GeoCerm6
           </h2>
           <p className="mt-3 text-base text-slate-600">
             Ajusta los parámetros de tu operación actual para estimar las horas de gabinete y el

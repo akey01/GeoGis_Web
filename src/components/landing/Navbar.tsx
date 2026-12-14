@@ -19,7 +19,7 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-50 bg-[#0B131E]/95 backdrop-blur-md border-b border-slate-800/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        <a href="#top" className="shrink-0 flex items-center" aria-label="Inicio GeoGIS6">
+        <a href="#top" className="shrink-0 flex items-center" aria-label="Inicio GeoCerm6 by PCRM C.A.">
           <span className="hidden sm:inline-flex">
             <GeoGisLogo variant="horizontal" />
           </span>
@@ -50,10 +50,12 @@ export default function Navbar() {
             Iniciar Sesión
           </a>
           <a
-            href="#a-medida"
+            href={getDesktopAuthUrl('trial')}
+            target="_blank"
+            rel="noopener noreferrer"
             className="px-4 py-2 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-[#061017] text-[13px] font-extrabold transition-colors shadow-sm shadow-emerald-500/20"
           >
-            Agenda una Demo
+            Probar gratis 14 días
           </a>
         </div>
 
@@ -91,11 +93,13 @@ export default function Navbar() {
               Iniciar Sesión
             </a>
             <a
-              href="#a-medida"
+              href={getDesktopAuthUrl('trial')}
+              target="_blank"
+              rel="noopener noreferrer"
               onClick={() => setMobileOpen(false)}
               className="w-full text-center py-2.5 rounded-lg bg-[#10B981] text-[#061017] text-sm font-extrabold"
             >
-              Agenda una Demo
+              Probar gratis 14 días
             </a>
           </div>
         </div>

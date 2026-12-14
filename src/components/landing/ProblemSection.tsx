@@ -78,7 +78,7 @@ export default function ProblemSection() {
         <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="rounded-2xl bg-slate-100 border border-slate-300/80 p-6 sm:p-7">
             <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-300/70">
-              <h3 className="font-display text-lg font-bold text-slate-700">Sin GeoGIS6</h3>
+              <h3 className="font-display text-lg font-bold text-slate-700">Sin AkeyGIS6</h3>
               <span className="px-2.5 py-0.5 rounded bg-slate-200 text-slate-600 font-mono-tabular text-[11px] font-bold uppercase">
                 Flujo Manual
               </span>
@@ -97,7 +97,7 @@ export default function ProblemSection() {
             <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-800">
               <div className="flex items-center gap-2">
                 <Compass className="w-5 h-5 text-[#10B981]" />
-                <h3 className="font-display text-lg font-bold text-white">Con GeoGIS6</h3>
+                <h3 className="font-display text-lg font-bold text-white">Con AkeyGIS6</h3>
               </div>
               <span className="px-2.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-mono-tabular text-[11px] font-bold uppercase">
                 Flujo Automatizado

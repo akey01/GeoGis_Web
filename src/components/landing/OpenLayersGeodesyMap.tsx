@@ -834,7 +834,7 @@ export default function OpenLayersGeodesyMap({
 
       {/* 5. Copyright discreto */}
       <div className="absolute bottom-2.5 right-2.5 z-10 pointer-events-none px-2 py-0.5 rounded bg-[#080e1d]/75 border border-[#242a3a]/80 backdrop-blur-sm font-mono text-[9.5px] text-[#869397]">
-        © 2026 GeoGIS v.6
+        © 2026 GeoCerm6 by PCRM C.A.
       </div>
     </div>
   );

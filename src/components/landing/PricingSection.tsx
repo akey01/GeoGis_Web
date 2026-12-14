@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Sparkles } from 'lucide-react';
-import { DEMO_TIER_NOTE, RBAC_PLANS } from '@/src/lib/rbac-catalog';
+import { ArrowUpRight, Check, Sparkles } from 'lucide-react';
+import { DEMO_TIER_NOTE, RBAC_PLANS, SAAS_COMPARISON_ROWS } from '@/src/lib/rbac-catalog';
 import { getDesktopAuthUrl } from '@/src/config/env';
 import { cn } from '@/src/lib/utils';
 
@@ -13,7 +13,7 @@ interface PricingSectionProps {
 export default function PricingSection({ onSelectPlan }: PricingSectionProps) {
   const [billing, setBilling] = useState<'monthly' | 'annual'>('monthly');
 
-  const handleChoosePlan = (planName: string) => {
+  const handleChooseQuotePlan = (planName: string) => {
     onSelectPlan?.(`${planName} (${billing === 'annual' ? 'Anual' : 'Mensual'})`);
     document.getElementById('a-medida')?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -23,10 +23,10 @@ export default function PricingSection({ onSelectPlan }: PricingSectionProps) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto">
           <span className="text-[11px] font-mono-tabular font-bold uppercase tracking-widest text-[#10B981]">
-            Planes y Licenciamiento RBAC
+            Planes SaaS GeoCerm6 by PCRM C.A.
           </span>
           <h2 className="font-display mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-            Escala según tu volumen de levantamientos
+            Escala con tu marca y tus formatos oficiales
           </h2>
 
           {/* Toggle Mensual / Anual */}
@@ -93,33 +93,95 @@ export default function PricingSection({ onSelectPlan }: PricingSectionProps) {
                 </ul>
               </div>
 
-              <button
-                type="button"
-                onClick={() => handleChoosePlan(plan.name)}
-                className={cn(
-                  'mt-7 w-full py-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-colors cursor-pointer',
-                  plan.popular
-                    ? 'bg-[#10B981] hover:bg-emerald-400 text-[#061017]'
-                    : 'bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white',
-                )}
-              >
-                {plan.ctaLabel}
-              </button>
+              {plan.ctaType === 'trial' ? (
+                <a
+                  href={getDesktopAuthUrl('trial')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(
+                    'mt-7 w-full py-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-colors inline-flex items-center justify-center gap-1.5',
+                    plan.popular
+                      ? 'bg-[#10B981] hover:bg-emerald-400 text-[#061017]'
+                      : 'bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white',
+                  )}
+                >
+                  <span>{plan.ctaLabel}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleChooseQuotePlan(plan.name)}
+                  className="mt-7 w-full py-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-colors cursor-pointer bg-slate-900 hover:bg-slate-800 border border-teal-500/40 text-teal-200"
+                >
+                  {plan.ctaLabel}
+                </button>
+              )}
             </div>
           ))}
         </div>
 
-        {/* Nota Demo Gratuita */}
+        {/* Tabla comparativa SaaS */}
+        <div className="mt-14 rounded-2xl border border-slate-800 bg-[#0F1B2B]/80 overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-800 bg-[#08121b] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-extrabold text-white">
+                Comparativa detallada de capacidades SaaS
+              </h3>
+              <p className="text-xs text-slate-400">
+                Incluye marca propia White-Label y formatos institucionales oficiales en entregables DXF, DOCX y Excel.
+              </p>
+            </div>
+            <span className="text-[11px] font-mono-tabular text-[#10B981] font-bold">
+              Cero vendor lock-in · Exportación ZIP portable
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-800 bg-[#0B131E] text-slate-400 uppercase font-mono-tabular text-[11px]">
+                  <th className="py-3 px-4 font-bold">Capacidad</th>
+                  <th className="py-3 px-4 font-bold">Personal ($19/m)</th>
+                  <th className="py-3 px-4 font-bold text-[#10B981]">Profesional ($49/m)</th>
+                  <th className="py-3 px-4 font-bold text-cyan-300">Corporativo ($129/m)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {SAAS_COMPARISON_ROWS.map((row) => (
+                  <tr
+                    key={row.feature}
+                    className={cn(
+                      'transition-colors hover:bg-slate-900/50',
+                      row.highlight ? 'bg-teal-950/20' : '',
+                    )}
+                  >
+                    <td className="py-3 px-4 font-semibold text-slate-200">{row.feature}</td>
+                    <td className="py-3 px-4 text-slate-400 font-mono-tabular">{row.personal}</td>
+                    <td className="py-3 px-4 text-emerald-300 font-semibold font-mono-tabular">
+                      {row.profesional}
+                    </td>
+                    <td className="py-3 px-4 text-cyan-300 font-semibold font-mono-tabular">
+                      {row.corporativo}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Nota Trial 14 días */}
         <div className="mt-8 text-center">
           <p className="text-xs sm:text-sm text-slate-300">
             * {DEMO_TIER_NOTE.summary}{' '}
             <a
-              href={getDesktopAuthUrl('demo')}
+              href={getDesktopAuthUrl('trial')}
               target="_blank"
               rel="noopener noreferrer"
               className="text-[#10B981] hover:text-emerald-300 font-bold underline underline-offset-4 ml-1"
             >
-              Activar Demo Web ahora →
+              Activar prueba gratuita de 14 días →
             </a>
           </p>
         </div>

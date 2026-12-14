@@ -135,8 +135,9 @@ export default function CustomSolutionsSection({
             ¿Necesitas algo a medida?
           </h2>
           <p className="mt-3 text-base text-slate-600 leading-relaxed">
-            Adaptamos GeoGIS6 a las ordenanzas de tu municipio, plantillas de planos, marca blanca,
-            marcos geodésicos oficiales de tu país o flujos internos de tu firma o constructora.
+            Adaptamos GeoCerm6 by PCRM C.A. a las ordenanzas de tu municipio, plantillas de planos,
+            marca blanca, marcos geodésicos oficiales de tu país o flujos internos de tu firma o
+            constructora.
           </p>
 
           <div className="mt-8 space-y-4">

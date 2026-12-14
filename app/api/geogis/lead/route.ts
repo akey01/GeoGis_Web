@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     const ticketId = `GG6-${Date.now().toString(36).toUpperCase()}`;
 
     const summaryLines = [
-      `Solicitud Comercial GeoGIS6 [${ticketId}]`,
+      `Solicitud Comercial AkeyGIS6 [${ticketId}]`,
       `Nombre: ${d.nombre}`,
       `Empresa / Institución: ${d.empresa}`,
       `Tipo de Cliente: ${d.tipoCliente}`,
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
       summaryText,
       whatsappUrl: buildWhatsappUrl(summaryText),
       mailtoUrl: buildMailtoUrl(
-        `Cotización GeoGIS6 (${d.tipoCliente}) - ${d.empresa} [${ticketId}]`,
+        `Cotización AkeyGIS6 (${d.tipoCliente}) - ${d.empresa} [${ticketId}]`,
         summaryText,
       ),
     });
